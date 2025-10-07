@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
 import { useUser } from '@/firebase/auth/use-user';
 import { useRouter } from 'next/navigation';
@@ -27,12 +27,17 @@ export default function LoginPage() {
   const [name, setName] = useState('');
   const [isSubmitting, setSubmitting] = useState(false);
 
+  useEffect(() => {
+    if (user) {
+      router.push('/');
+    }
+  }, [user, router]);
+
   if (loading) {
     return <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background">Loading...</div>;
   }
 
   if (user) {
-    router.push('/');
     return null;
   }
   
