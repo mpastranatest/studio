@@ -5,12 +5,13 @@ import {
   SheetHeader,
   SheetTitle,
   SheetDescription,
+  SheetFooter,
 } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import type { Plant } from '@/lib/types';
-import { Droplets, Sun, Sprout, Bell } from 'lucide-react';
+import { Droplets, Sun, Sprout, Bell, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { addDays, format } from 'date-fns';
 import {
@@ -20,12 +21,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog"
 
 type PlantProfileSheetProps = {
   plant: Plant;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onUpdatePlant: (plant: Plant) => void;
+  onDeletePlant: (plantId: string) => void;
 };
 
 export function PlantProfileSheet({
@@ -33,9 +46,11 @@ export function PlantProfileSheet({
   open,
   onOpenChange,
   onUpdatePlant,
+  onDeletePlant,
 }: PlantProfileSheetProps) {
   const [schedule, setSchedule] = useState<Plant['wateringSchedule']>(plant.wateringSchedule);
   const [nextWateringDate, setNextWateringDate] = useState(plant.nextWatering);
+  const [isDeleteAlertOpen, setDeleteAlertOpen] = useState(false);
 
   useEffect(() => {
     setSchedule(plant.wateringSchedule);
@@ -113,7 +128,7 @@ export function PlantProfileSheet({
             <div className="space-y-4">
                 <h3 className="font-headline text-xl font-semibold">Watering Reminder</h3>
                 <p className="text-sm text-muted-foreground">
-                    Next watering is scheduled for {format(nextWateringDate, 'PPP')}.
+                    Next watering is scheduled for {format(new Date(nextWateringDate), 'PPP')}.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
                     <div className="space-y-2">
@@ -137,6 +152,28 @@ export function PlantProfileSheet({
             </div>
           </div>
         </div>
+        <SheetFooter className="p-6">
+            <AlertDialog open={isDeleteAlertOpen} onOpenChange={setDeleteAlertOpen}>
+                <AlertDialogTrigger asChild>
+                    <Button variant="destructive" className="w-full">
+                        <Trash2 className="mr-2 h-4 w-4" /> Delete Plant
+                    </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This action cannot be undone. This will permanently delete your
+                        plant and remove its data from our servers.
+                    </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={() => onDeletePlant(plant.id)}>Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </SheetFooter>
       </SheetContent>
     </Sheet>
   );

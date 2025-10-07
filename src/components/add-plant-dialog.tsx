@@ -24,7 +24,7 @@ type AddPlantDialogProps = {
   children: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onPlantAdded: (newPlant: Omit<Plant, 'id' | 'nextWatering'>) => void;
+  onPlantAdded: (newPlant: Omit<Plant, 'id' | 'nextWatering' | 'userId'>) => void;
 };
 
 type Step = 'upload' | 'identifying' | 'confirm';

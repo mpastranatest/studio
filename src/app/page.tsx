@@ -1,40 +1,137 @@
 'use client';
 
-import { useState } from 'react';
-import { Leaf, Plus } from 'lucide-react';
+import { useState, useMemo } from 'react';
+import { Leaf, Plus, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AddPlantDialog } from '@/components/add-plant-dialog';
 import { PlantCard } from '@/components/plant-card';
 import type { Plant } from '@/lib/types';
-import { initialPlants } from '@/lib/initial-plants';
 import { PlantProfileSheet } from '@/components/plant-profile-sheet';
+import { useUser } from '@/firebase/auth/use-user';
+import { useRouter } from 'next/navigation';
+import { getAuth, signOut } from 'firebase/auth';
+import { useCollection } from '@/firebase/firestore/use-collection';
+import { collection, addDoc, updateDoc, doc, deleteDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
+import { useToast } from '@/hooks/use-toast';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export default function Home() {
-  const [plants, setPlants] = useState<Plant[]>(initialPlants);
+  const { user, loading: userLoading } = useUser();
+  const router = useRouter();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const plantsQuery = useMemo(() => {
+    if (!user || !firestore) return null;
+    return collection(firestore, `users/${user.uid}/plants`);
+  }, [firestore, user]);
+
+  const { data: plants, loading: plantsLoading, error } = useCollection<Plant>(plantsQuery);
+
   const [selectedPlant, setSelectedPlant] = useState<Plant | null>(null);
   const [isAddPlantDialogOpen, setAddPlantDialogOpen] = useState(false);
   const [isProfileSheetOpen, setProfileSheetOpen] = useState(false);
 
-  const handleAddPlant = (newPlant: Omit<Plant, 'id' | 'nextWatering'>) => {
-    const plant: Plant = {
+  const handleSignOut = async () => {
+    const auth = getAuth();
+    await signOut(auth);
+    router.push('/login');
+  };
+
+  const handleAddPlant = (newPlant: Omit<Plant, 'id' | 'nextWatering' | 'userId'>) => {
+    if (!plantsQuery) return;
+    
+    const plantData = {
       ...newPlant,
-      id: Date.now().toString(),
-      nextWatering: new Date(), // Set to today, user can adjust
+      userId: user!.uid,
+      nextWatering: serverTimestamp(),
     };
-    setPlants(prevPlants => [plant, ...prevPlants]);
+
+    addDoc(plantsQuery, plantData)
+      .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: plantsQuery.path,
+          operation: 'create',
+          requestResourceData: plantData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
   };
 
   const handleUpdatePlant = (updatedPlant: Plant) => {
-    setPlants(prevPlants =>
-      prevPlants.map(p => (p.id === updatedPlant.id ? updatedPlant : p))
-    );
+    if (!firestore || !user) return;
+    const { id, ...data } = updatedPlant;
+    const plantRef = doc(firestore, `users/${user.uid}/plants`, id);
+    
+    // Convert Date to Timestamp before updating
+    const dataToUpdate = {
+      ...data,
+      nextWatering: Timestamp.fromDate(new Date(data.nextWatering)),
+    };
+
+    updateDoc(plantRef, dataToUpdate)
+      .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: plantRef.path,
+          operation: 'update',
+          requestResourceData: dataToUpdate,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
     setSelectedPlant(updatedPlant);
+  };
+  
+  const handleDeletePlant = (plantId: string) => {
+    if (!firestore || !user) return;
+    const plantRef = doc(firestore, `users/${user.uid}/plants`, plantId);
+    deleteDoc(plantRef)
+      .then(() => {
+        toast({ title: 'Plant deleted' });
+        setProfileSheetOpen(false);
+        setSelectedPlant(null);
+      })
+      .catch(async (serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: plantRef.path,
+          operation: 'delete',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      });
   };
 
   const handleSelectPlant = (plant: Plant) => {
     setSelectedPlant(plant);
     setProfileSheetOpen(true);
   };
+
+  if (userLoading || (!user && !userLoading)) {
+    // Show a loading state or redirect to login if not authenticated
+    if (!userLoading) {
+      router.push('/login');
+    }
+    return <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background">Loading...</div>;
+  }
+  
+  const getAvatarFallback = (name?: string | null) => {
+    if (!name) return 'U';
+    const parts = name.split(' ');
+    if (parts.length > 1) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return name[0].toUpperCase();
+  };
+
 
   return (
     <div className="flex min-h-screen w-full flex-col bg-background">
@@ -43,7 +140,7 @@ export default function Home() {
           <Leaf className="h-6 w-6 text-primary" />
           <h1 className="text-xl font-headline tracking-tight text-foreground">LovePlants</h1>
         </div>
-        <div className="ml-auto">
+        <div className="ml-auto flex items-center gap-4">
           <AddPlantDialog
             open={isAddPlantDialogOpen}
             onOpenChange={setAddPlantDialogOpen}
@@ -54,28 +151,55 @@ export default function Home() {
               Add Plant
             </Button>
           </AddPlantDialog>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="relative h-8 w-8 rounded-full">
+                <Avatar className="h-8 w-8">
+                  <AvatarImage src={user?.photoURL || undefined} alt={user?.displayName || 'User'} />
+                  <AvatarFallback>{getAvatarFallback(user?.displayName)}</AvatarFallback>
+                </Avatar>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="w-56" align="end" forceMount>
+              <DropdownMenuLabel className="font-normal">
+                <div className="flex flex-col space-y-1">
+                  <p className="text-sm font-medium leading-none">{user?.displayName || 'Welcome'}</p>
+                  <p className="text-xs leading-none text-muted-foreground">{user?.email}</p>
+                </div>
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem onClick={handleSignOut}>
+                <LogOut className="mr-2 h-4 w-4" />
+                <span>Log out</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </header>
       <main className="flex-1 p-4 md:p-6">
-        {plants.length > 0 ? (
+        {plantsLoading && <p>Loading plants...</p>}
+        {error && <p className="text-destructive">Error loading plants: {error.message}</p>}
+        {!plantsLoading && plants && plants.length > 0 ? (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {plants.map(plant => (
               <PlantCard key={plant.id} plant={plant} onSelect={() => handleSelectPlant(plant)} />
             ))}
           </div>
         ) : (
-          <div className="flex h-[calc(100vh-8rem)] flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
-            <div className="flex flex-col items-center gap-2 text-center">
-              <h2 className="text-2xl font-headline font-bold tracking-tight">Your garden is empty</h2>
-              <p className="text-muted-foreground">
-                Add your first plant to get started.
-              </p>
-              <Button className="mt-4" onClick={() => setAddPlantDialogOpen(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                Add Plant
-              </Button>
+          !plantsLoading && (
+            <div className="flex h-[calc(100vh-8rem)] flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm">
+              <div className="flex flex-col items-center gap-2 text-center">
+                <h2 className="text-2xl font-headline font-bold tracking-tight">Your garden is empty</h2>
+                <p className="text-muted-foreground">
+                  Add your first plant to get started.
+                </p>
+                <Button className="mt-4" onClick={() => setAddPlantDialogOpen(true)}>
+                  <Plus className="mr-2 h-4 w-4" />
+                  Add Plant
+                </Button>
+              </div>
             </div>
-          </div>
+          )
         )}
       </main>
       {selectedPlant && (
@@ -84,6 +208,7 @@ export default function Home() {
           open={isProfileSheetOpen}
           onOpenChange={setProfileSheetOpen}
           onUpdatePlant={handleUpdatePlant}
+          onDeletePlant={handleDeletePlant}
         />
       )}
     </div>

@@ -1,3 +1,5 @@
+import type { Timestamp } from 'firebase/firestore';
+
 export type Plant = {
   id: string;
   name: string;
@@ -10,7 +12,8 @@ export type Plant = {
     soil: string;
   };
   wateringSchedule: 'frequent' | 'average' | 'minimum';
-  nextWatering: Date;
+  nextWatering: Date | Timestamp;
+  userId: string;
 };
 
 export type PlantIdentificationResult = {

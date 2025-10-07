@@ -1,0 +1,105 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Represents a user's profile information.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "The user's unique ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "The user's email address."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "The user's display name."
+        }
+      },
+      "required": [
+        "uid",
+        "email"
+      ]
+    },
+    "Plant": {
+      "title": "Plant",
+      "description": "Represents a plant in the user's collection.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "scientificName": {
+          "type": "string"
+        },
+        "image": {
+          "type": "string",
+          "format": "uri"
+        },
+        "imageHint": {
+          "type": "string"
+        },
+        "care": {
+          "type": "object",
+          "properties": {
+            "watering": {
+              "type": "string"
+            },
+            "light": {
+              "type": "string"
+            },
+            "soil": {
+              "type": "string"
+            }
+          }
+        },
+        "wateringSchedule": {
+          "type": "string",
+          "enum": [
+            "frequent",
+            "average",
+            "minimum"
+          ]
+        },
+        "nextWatering": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "userId": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "scientificName",
+        "image",
+        "care",
+        "wateringSchedule",
+        "nextWatering",
+        "userId"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password"
+    ]
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Stores public user profile information."
+    },
+    "/users/{userId}/plants/{plantId}": {
+      "schema": {
+        "$ref": "#/entities/Plant"
+      },
+      "description": "Stores the plants for a specific user."
+    }
+  }
+}

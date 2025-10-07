@@ -3,17 +3,24 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Plant } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';
 import { useEffect, useState } from 'react';
+import type { Timestamp } from 'firebase/firestore';
 
 type PlantCardProps = {
   plant: Plant;
   onSelect: () => void;
 };
 
+function toDate(timestamp: Date | Timestamp): Date {
+  return timestamp instanceof Date ? timestamp : timestamp.toDate();
+}
+
 export function PlantCard({ plant, onSelect }: PlantCardProps) {
   const [nextWateringIn, setNextWateringIn] = useState('');
 
   useEffect(() => {
-    setNextWateringIn(formatDistanceToNow(plant.nextWatering, { addSuffix: true }));
+    if (plant.nextWatering) {
+      setNextWateringIn(formatDistanceToNow(toDate(plant.nextWatering), { addSuffix: true }));
+    }
   }, [plant.nextWatering]);
 
   return (

@@ -20,9 +20,9 @@ const careInstructions = {
   },
 };
 
-export const initialPlants: Plant[] = [
+// This data is now for demonstration and will not be used when a user is logged in.
+export const initialPlants: Omit<Plant, 'userId' | 'id'>[] = [
   {
-    id: '1',
     name: 'Monty',
     scientificName: 'Monstera Deliciosa',
     image: PlaceHolderImages[0].imageUrl,
@@ -32,7 +32,6 @@ export const initialPlants: Plant[] = [
     nextWatering: addDays(new Date(), 3),
   },
   {
-    id: '2',
     name: 'Sly',
     scientificName: 'Dracaena trifasciata',
     image: PlaceHolderImages[1].imageUrl,
@@ -42,7 +41,6 @@ export const initialPlants: Plant[] = [
     nextWatering: addDays(new Date(), 10),
   },
   {
-    id: '3',
     name: 'Figaro',
     scientificName: 'Ficus lyrata',
     image: PlaceHolderImages[2].imageUrl,
