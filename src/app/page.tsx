@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Leaf, Plus, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AddPlantDialog } from '@/components/add-plant-dialog';
@@ -43,6 +43,12 @@ export default function Home() {
   const [isAddPlantDialogOpen, setAddPlantDialogOpen] = useState(false);
   const [isProfileSheetOpen, setProfileSheetOpen] = useState(false);
 
+  useEffect(() => {
+    if (!userLoading && !user) {
+      router.push('/login');
+    }
+  }, [user, userLoading, router]);
+
   const handleSignOut = async () => {
     const auth = getAuth();
     await signOut(auth);
@@ -50,11 +56,11 @@ export default function Home() {
   };
 
   const handleAddPlant = (newPlant: Omit<Plant, 'id' | 'nextWatering' | 'userId'>) => {
-    if (!plantsQuery) return;
+    if (!plantsQuery || !user) return;
     
     const plantData = {
       ...newPlant,
-      userId: user!.uid,
+      userId: user.uid,
       nextWatering: serverTimestamp(),
     };
 
@@ -115,11 +121,7 @@ export default function Home() {
     setProfileSheetOpen(true);
   };
 
-  if (userLoading || (!user && !userLoading)) {
-    // Show a loading state or redirect to login if not authenticated
-    if (!userLoading) {
-      router.push('/login');
-    }
+  if (userLoading || !user) {
     return <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background">Loading...</div>;
   }
   
