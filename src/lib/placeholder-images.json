@@ -1,3 +1,40 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "1",
+      "description": "A lush monstera deliciosa plant in a white pot.",
+      "imageUrl": "https://picsum.photos/seed/plant1/600/800",
+      "imageHint": "monstera plant"
+    },
+    {
+      "id": "2",
+      "description": "A snake plant standing tall in a minimalist room.",
+      "imageUrl": "https://picsum.photos/seed/plant2/600/800",
+      "imageHint": "snake plant"
+    },
+    {
+      "id": "3",
+      "description": "A vibrant fiddle leaf fig tree by a sunny window.",
+      "imageUrl": "https://picsum.photos/seed/plant3/600/800",
+      "imageHint": "fiddle leaf"
+    },
+    {
+      "id": "4",
+      "description": "A collection of small succulents on a wooden shelf.",
+      "imageUrl": "https://picsum.photos/seed/plant4/800/600",
+      "imageHint": "succulents shelf"
+    },
+    {
+      "id": "5",
+      "description": "A close-up of a pink orchid in bloom.",
+      "imageUrl": "https://picsum.photos/seed/plant5/600/800",
+      "imageHint": "pink orchid"
+    },
+    {
+      "id": "6",
+      "description": "A hanging pothos plant with long vines.",
+      "imageUrl": "https://picsum.photos/seed/plant6/600/800",
+      "imageHint": "pothos plant"
+    }
+  ]
 }
