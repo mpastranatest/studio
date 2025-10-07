@@ -26,34 +26,36 @@ import {
   TabsTrigger,
 } from '@/components/ui/tabs';
 import Link from 'next/link';
+import { useParams } from 'next/navigation';
 
-export default function ProfilePage({ params }: { params: { userId: string } }) {
-  const { userId } = params;
+export default function ProfilePage() {
+  const params = useParams();
+  const userId = params.userId as string;
   const { user: currentUser } = useUser();
   const firestore = useFirestore();
 
   const isOwnProfile = currentUser?.uid === userId;
 
   const userProfileRef = useMemo(() => {
-    if (!firestore) return null;
+    if (!firestore || !userId) return null;
     return doc(firestore, 'users', userId);
   }, [firestore, userId]);
   const { data: userProfile, loading: profileLoading } = useDoc<UserProfile>(userProfileRef);
   
   const plantsQuery = useMemo(() => {
-    if (!firestore) return null;
+    if (!firestore || !userId) return null;
     return collection(firestore, `users/${userId}/plants`);
   }, [firestore, userId]);
   const { data: plants, loading: plantsLoading } = useCollection<Plant>(plantsQuery);
 
   const followersQuery = useMemo(() => {
-      if(!firestore) return null;
+      if(!firestore || !userId) return null;
       return collection(firestore, `users/${userId}/followers`);
   }, [firestore, userId]);
   const { data: followers } = useCollection(followersQuery);
 
   const followingQuery = useMemo(() => {
-      if(!firestore) return null;
+      if(!firestore || !userId) return null;
       return collection(firestore, `users/${userId}/following`);
   }, [firestore, userId]);
   const { data: following } = useCollection(followingQuery);
