@@ -4,17 +4,22 @@ import type { Plant } from '@/lib/types';
 import { formatDistanceToNow } from 'date-fns';
 import { useEffect, useState } from 'react';
 import type { Timestamp } from 'firebase/firestore';
+import { Star } from 'lucide-react';
+import { Button } from './ui/button';
+import { cn } from '@/lib/utils';
 
 type PlantCardProps = {
   plant: Plant;
   onSelect: () => void;
+  isFavorite: boolean;
+  onSetFavorite: () => void;
 };
 
 function toDate(timestamp: Date | Timestamp): Date {
   return timestamp instanceof Date ? timestamp : timestamp.toDate();
 }
 
-export function PlantCard({ plant, onSelect }: PlantCardProps) {
+export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite }: PlantCardProps) {
   const [nextWateringIn, setNextWateringIn] = useState('');
 
   useEffect(() => {
@@ -23,12 +28,31 @@ export function PlantCard({ plant, onSelect }: PlantCardProps) {
     }
   }, [plant.nextWatering]);
 
+  const handleFavoriteClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onSetFavorite();
+  };
+
   return (
     <Card
-      className="overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1 cursor-pointer"
+      className="overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1 cursor-pointer group"
       onClick={onSelect}
     >
-      <CardHeader className="p-0">
+      <CardHeader className="p-0 relative">
+        <div className="absolute top-2 right-2 z-10">
+            <Button 
+                variant="ghost" 
+                size="icon" 
+                className={cn(
+                    "h-8 w-8 rounded-full bg-white/20 hover:bg-white/40 text-white transition-colors", 
+                    isFavorite ? "text-yellow-400" : "text-white/70"
+                )}
+                onClick={handleFavoriteClick}
+                aria-label="Set as favorite"
+            >
+                <Star className={cn("h-5 w-5", isFavorite && "fill-current")} />
+            </Button>
+        </div>
         <div className="relative aspect-[3/4] w-full">
           <Image
             src={plant.image}

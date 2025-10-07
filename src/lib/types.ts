@@ -21,3 +21,14 @@ export type PlantIdentificationResult = {
   scientificName: string;
   confidenceLevel: number;
 };
+
+export type UserProfile = {
+  id: string;
+  uid: string;
+  displayName: string;
+  email: string;
+  country?: string;
+  city?: string;
+  favoritePlantId?: string | null;
+  photoURL?: string;
+}

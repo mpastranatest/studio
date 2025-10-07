@@ -1,16 +1,17 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { Leaf, Plus, LogOut } from 'lucide-react';
+import { Leaf, Plus, LogOut, User as UserIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AddPlantDialog } from '@/components/add-plant-dialog';
 import { PlantCard } from '@/components/plant-card';
-import type { Plant } from '@/lib/types';
+import type { Plant, UserProfile } from '@/lib/types';
 import { PlantProfileSheet } from '@/components/plant-profile-sheet';
 import { useUser } from '@/firebase/auth/use-user';
 import { useRouter } from 'next/navigation';
 import { getAuth, signOut } from 'firebase/auth';
 import { useCollection } from '@/firebase/firestore/use-collection';
+import { useDoc } from '@/firebase/firestore/use-doc';
 import { collection, addDoc, updateDoc, doc, deleteDoc, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { useToast } from '@/hooks/use-toast';
@@ -25,12 +26,20 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import Link from 'next/link';
 
 export default function Home() {
   const { user, loading: userLoading } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
   const { toast } = useToast();
+
+  const userProfileRef = useMemo(() => {
+    if (!user || !firestore) return null;
+    return doc(firestore, `users/${user.uid}`);
+  }, [firestore, user]);
+  
+  const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
 
   const plantsQuery = useMemo(() => {
     if (!user || !firestore) return null;
@@ -99,13 +108,16 @@ export default function Home() {
   };
   
   const handleDeletePlant = (plantId: string) => {
-    if (!firestore || !user) return;
+    if (!firestore || !user || !userProfileRef) return;
     const plantRef = doc(firestore, `users/${user.uid}/plants`, plantId);
     deleteDoc(plantRef)
       .then(() => {
         toast({ title: 'Plant deleted' });
         setProfileSheetOpen(false);
         setSelectedPlant(null);
+        if (userProfile?.favoritePlantId === plantId) {
+          updateDoc(userProfileRef, { favoritePlantId: null });
+        }
       })
       .catch(async (serverError) => {
         const permissionError = new FirestorePermissionError({
@@ -114,6 +126,11 @@ export default function Home() {
         });
         errorEmitter.emit('permission-error', permissionError);
       });
+  };
+
+  const handleSetFavorite = (plantId: string) => {
+    if (!userProfileRef) return;
+    updateDoc(userProfileRef, { favoritePlantId: plantId });
   };
 
   const handleSelectPlant = (plant: Plant) => {
@@ -170,6 +187,12 @@ export default function Home() {
                 </div>
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              <DropdownMenuItem asChild>
+                <Link href={`/profile/${user.uid}`}>
+                  <UserIcon className="mr-2 h-4 w-4" />
+                  <span>My Profile</span>
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={handleSignOut}>
                 <LogOut className="mr-2 h-4 w-4" />
                 <span>Log out</span>
@@ -184,7 +207,13 @@ export default function Home() {
         {!plantsLoading && plants && plants.length > 0 ? (
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {plants.map(plant => (
-              <PlantCard key={plant.id} plant={plant} onSelect={() => handleSelectPlant(plant)} />
+              <PlantCard 
+                key={plant.id} 
+                plant={plant} 
+                onSelect={() => handleSelectPlant(plant)}
+                isFavorite={userProfile?.favoritePlantId === plant.id}
+                onSetFavorite={() => handleSetFavorite(plant.id)}
+              />
             ))}
           </div>
         ) : (

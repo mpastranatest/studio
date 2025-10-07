@@ -17,6 +17,15 @@
         "displayName": {
           "type": "string",
           "description": "The user's display name."
+        },
+        "country": {
+          "type": "string"
+        },
+        "city": {
+          "type": "string"
+        },
+        "favoritePlantId": {
+          "type": "string"
         }
       },
       "required": [
@@ -81,6 +90,20 @@
         "nextWatering",
         "userId"
       ]
+    },
+    "Follow": {
+      "title": "Follow",
+      "description": "Represents a follow relationship between users.",
+      "type": "object",
+      "properties": {
+        "followerId": {
+          "type": "string"
+        },
+        "followingId": {
+          "type": "string"
+        }
+      },
+      "required": ["followerId", "followingId"]
     }
   },
   "auth": {
@@ -100,6 +123,18 @@
         "$ref": "#/entities/Plant"
       },
       "description": "Stores the plants for a specific user."
+    },
+    "/users/{userId}/followers/{followerId}": {
+      "schema": {
+        "$ref": "#/entities/Follow"
+      },
+      "description": "List of users who follow the user."
+    },
+    "/users/{userId}/following/{followingId}": {
+      "schema": {
+        "$ref": "#/entities/Follow"
+      },
+      "description": "List of users the user is following."
     }
   }
 }
