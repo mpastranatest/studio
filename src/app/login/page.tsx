@@ -11,7 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useToast } from '@/hooks/use-toast';
 import { Leaf, Loader2 } from 'lucide-react';
-import { doc, setDoc } from 'firebase/firestore';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
@@ -74,12 +74,35 @@ export default function LoginPage() {
     });
   }
 
+  const createProfileIfNotExists = async (user: any) => {
+    if (!firestore) return;
+    const userDocRef = doc(firestore, 'users', user.uid);
+    const userDoc = await getDoc(userDocRef);
+    if (!userDoc.exists()) {
+        const userProfile = {
+            uid: user.uid,
+            email: user.email,
+            displayName: user.displayName || 'New User',
+            photoURL: user.photoURL,
+        };
+        setDoc(userDocRef, userProfile, { merge: true })
+        .catch(async (serverError) => {
+          const permissionError = new FirestorePermissionError({
+            path: userDocRef.path,
+            operation: 'create',
+            requestResourceData: userProfile,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        });
+    }
+  };
 
   const handleLogin = async () => {
     setSubmitting(true);
     const auth = getAuth();
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      await createProfileIfNotExists(userCredential.user);
       router.push('/');
     } catch (error: any) {
       handleAuthError(error);
