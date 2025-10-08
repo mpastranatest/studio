@@ -28,10 +28,10 @@ export default function LoginPage() {
   const [isSubmitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (user) {
+    if (!loading && user) {
       router.push('/');
     }
-  }, [user, router]);
+  }, [user, loading, router]);
 
   if (loading) {
     return <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background">Loading...</div>;
@@ -107,6 +107,7 @@ export default function LoginPage() {
         uid: user.uid,
         email: user.email,
         displayName: name,
+        photoURL: user.photoURL
       };
 
       const userDocRef = doc(firestore, 'users', user.uid);
