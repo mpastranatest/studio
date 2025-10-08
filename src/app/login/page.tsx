@@ -15,6 +15,7 @@ import { doc, setDoc, getDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import type { User } from 'firebase/auth';
 
 export default function LoginPage() {
   const { user, loading } = useUser();
@@ -74,26 +75,30 @@ export default function LoginPage() {
     });
   }
 
-  const createProfileIfNotExists = async (user: any) => {
+  const createProfileIfNotExists = async (user: User) => {
     if (!firestore) return;
     const userDocRef = doc(firestore, 'users', user.uid);
-    const userDoc = await getDoc(userDocRef);
-    if (!userDoc.exists()) {
-        const userProfile = {
-            uid: user.uid,
-            email: user.email,
-            displayName: user.displayName || 'New User',
-            photoURL: user.photoURL,
-        };
-        setDoc(userDocRef, userProfile, { merge: true })
-        .catch(async (serverError) => {
-          const permissionError = new FirestorePermissionError({
-            path: userDocRef.path,
-            operation: 'create',
-            requestResourceData: userProfile,
-          });
-          errorEmitter.emit('permission-error', permissionError);
-        });
+    try {
+        const userDoc = await getDoc(userDocRef);
+        if (!userDoc.exists()) {
+            const userProfile = {
+                uid: user.uid,
+                email: user.email,
+                displayName: user.displayName || 'New User',
+                photoURL: user.photoURL || '',
+            };
+            setDoc(userDocRef, userProfile, { merge: true })
+            .catch(async (serverError) => {
+              const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'create',
+                requestResourceData: userProfile,
+              });
+              errorEmitter.emit('permission-error', permissionError);
+            });
+        }
+    } catch(e) {
+        console.error("Error creating user profile", e)
     }
   };
 
@@ -130,7 +135,7 @@ export default function LoginPage() {
         uid: user.uid,
         email: user.email,
         displayName: name,
-        photoURL: user.photoURL
+        photoURL: user.photoURL || '',
       };
 
       const userDocRef = doc(firestore, 'users', user.uid);
