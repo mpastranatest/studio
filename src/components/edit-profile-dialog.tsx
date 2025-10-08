@@ -55,24 +55,27 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
     },
   });
 
-  const onSubmit = async (data: ProfileFormData) => {
+  const onSubmit = (data: ProfileFormData) => {
     if (!firestore) return;
     setSubmitting(true);
     const userDocRef = doc(firestore, 'users', userProfile.uid);
-    try {
-      await updateDoc(userDocRef, data);
-      toast({ title: 'Profile updated!' });
-      setOpen(false);
-    } catch (serverError: any) {
-      const permissionError = new FirestorePermissionError({
-        path: userDocRef.path,
-        operation: 'update',
-        requestResourceData: data,
+    
+    updateDoc(userDocRef, data)
+      .then(() => {
+        toast({ title: 'Profile updated!' });
+        setOpen(false);
+      })
+      .catch((serverError: any) => {
+        const permissionError = new FirestorePermissionError({
+          path: userDocRef.path,
+          operation: 'update',
+          requestResourceData: data,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      })
+      .finally(() => {
+        setSubmitting(false);
       });
-      errorEmitter.emit('permission-error', permissionError);
-    } finally {
-      setSubmitting(false);
-    }
   };
 
   return (
