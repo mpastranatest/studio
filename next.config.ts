@@ -37,6 +37,14 @@ const nextConfig: NextConfig = {
     ],
     unoptimized: true,
   },
+  
+  webpack: (config, { isServer }) => {
+    // Fix for issues with canvas.node
+    if (!isServer) {
+        config.resolve.externals.push('canvas');
+    }
+    return config
+  }
 };
 
 export default nextConfig;
