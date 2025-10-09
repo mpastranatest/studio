@@ -1,119 +1,26 @@
-/**
- * @fileoverview Firestore Security Rules for Plant App
- *
- * Core Philosophy:
- * This ruleset enforces a strict user-ownership model. Users can only read and write their own profile data,
- * and only create, update, or delete plants and follow relationships associated with their own user ID.
- *
- * Data Structure:
- * - /users/{userId}: Stores public user profile information.
- * - /users/{userId}/plants/{plantId}: Stores plant information for a specific user.
- * - /users/{userId}/followers/{followerId}: Stores follow relationships where the user is being followed.
- * - /users/{userId}/following/{followingId}: Stores follow relationships where the user is following others.
- *
- * Key Security Decisions:
- * - Users can only read their own profile data.
- * - Users can only manage plants associated with their own user ID.
- * - Follow relationships are only allowed between existing users.
- * - No public listing of users or plants is allowed.
- *
- * Denormalization for Authorization:
- * The `plants` collection requires `userId` within each document to enforce ownership.
- */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    /**
-     * @description Controls access to user profile documents.
-     * @path /users/{userId}
-     * @allow (update) User with UID 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can update their own profile data.
-     * @deny (update) User with UID 'otherUserId' cannot update user profile data.
-     * @principle Enforces document ownership for writes.
-     */
+    // Allow read/write access to the 'users' collection for authenticated users
     match /users/{userId} {
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-      function isSignedIn() {
-        return request.auth != null;
-      }
+      allow read: if request.auth != null && request.auth.uid == userId;
+      allow write: if request.auth != null && request.auth.uid == userId;
 
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false;
-
-      allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update: if isSignedIn() && isOwner(userId);
-      allow delete: if false;
-    }
-
-    /**
-     * @description Controls access to plant documents for a specific user.
-     * @path /users/{userId}/plants/{plantId}
-     * @allow (create) User with UID 'user123' can create a new plant document under their user ID.
-     * @deny (create) User with UID 'otherUser' cannot create a plant document under user 'user123'.
-     * @principle Enforces document ownership for writes and validates relational integrity.
-     */
-    match /users/{userId}/plants/{plantId} {
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-      function isSignedIn() {
-        return request.auth != null;
+      match /plants/{plantId} {
+        allow read: if request.auth != null && request.auth.uid == userId;
+        allow create, update, delete: if request.auth != null && request.auth.uid == userId;
       }
 
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false;
-
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if isSignedIn() && isOwner(userId);
-      allow delete: if isSignedIn() && isOwner(userId);
-    }
-
-    /**
-     * @description Controls access to follower documents for a specific user.
-     * @path /users/{userId}/followers/{followerId}
-     * @allow (create) User with followerId can create a new follower document under the followed user's ID.
-     * @deny (create) User with followerId cannot create a follower document under another user's ID.
-     * @principle Enforces document ownership for writes and validates relational integrity.
-     */
-    match /users/{userId}/followers/{followerId} {
-      function isOwner(userId) {
-        return request.auth.uid == userId;
-      }
-      function isSignedIn() {
-        return request.auth != null;
+      match /followers/{followerId} {
+        allow create, delete: if request.auth != null && request.auth.uid == userId;
+        allow read: if request.auth != null && request.auth.uid == userId;
       }
 
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false;
-
-      allow create: if isSignedIn() && request.auth.uid == followerId;
-      allow update: if false;
-      allow delete: if isSignedIn() && request.auth.uid == followerId;
-    }
-
-    /**
-     * @description Controls access to following documents for a specific user.
-     * @path /users/{userId}/following/{followingId}
-     * @allow (create) User with userId can create a new following document under their user ID.
-     * @deny (create) User with userId cannot create a following document under another user's ID.
-     * @principle Enforces document ownership for writes and validates relational integrity.
-     */
-    match /users/{userId}/following/{followingId} {
-      function isOwner(userId) {
-        return request.auth.uid == userId;
+      match /following/{followingId} {
+        allow create, delete: if request.auth != null && request.auth.uid == userId;
+        allow read: if request.auth != null && request.auth.uid == userId;
       }
-      function isSignedIn() {
-        return request.auth != null;
-      }
-
-      allow get: if isSignedIn() && isOwner(userId);
-      allow list: if false;
-
-      allow create: if isSignedIn() && isOwner(userId);
-      allow update: if false;
-      allow delete: if isSignedIn() && isOwner(userId);
     }
   }
 }

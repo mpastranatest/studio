@@ -64,13 +64,24 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
 
     // Check for username uniqueness if it has been changed
     if (data.username !== userProfile.username) {
-        const usersRef = collection(firestore, 'users');
-        const q = query(usersRef, where('username', '==', data.username));
-        const querySnapshot = await getDocs(q);
-        if (!querySnapshot.empty) {
-            setError('username', {
-            type: 'manual',
-            message: 'This username is already taken.',
+        try {
+            const usersRef = collection(firestore, 'users');
+            const q = query(usersRef, where('username', '==', data.username));
+            const querySnapshot = await getDocs(q);
+            if (!querySnapshot.empty) {
+                setError('username', {
+                type: 'manual',
+                message: 'This username is already taken.',
+                });
+                setSubmitting(false);
+                return;
+            }
+        } catch(e) {
+            console.error("Error checking username uniqueness", e);
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Could not verify username. Please try again.'
             });
             setSubmitting(false);
             return;
@@ -83,7 +94,7 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
         toast({ title: 'Profile updated!' });
         setOpen(false);
       })
-      .catch((serverError: any) => {
+      .catch(async (serverError: any) => {
           const permissionError = new FirestorePermissionError({
             path: userDocRef.path,
             operation: 'update',
