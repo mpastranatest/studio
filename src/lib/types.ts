@@ -24,6 +24,7 @@ export type PlantIdentificationResult = {
 
 export type UserProfile = {
   uid: string;
+  username: string;
   displayName: string;
   email: string;
   country?: string;

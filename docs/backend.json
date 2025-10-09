@@ -9,6 +9,10 @@
           "type": "string",
           "description": "The user's unique ID."
         },
+        "username": {
+          "type": "string",
+          "description": "The user's unique username."
+        },
         "email": {
           "type": "string",
           "format": "email",
@@ -30,7 +34,8 @@
       },
       "required": [
         "uid",
-        "email"
+        "email",
+        "username"
       ]
     },
     "Plant": {

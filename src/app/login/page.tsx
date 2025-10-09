@@ -17,6 +17,11 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import type { User } from 'firebase/auth';
 
+// Helper function to generate a username from an email
+const generateUsername = (email: string) => {
+  return email.split('@')[0].toLowerCase() + Math.random().toString(36).substring(2, 6);
+};
+
 export default function LoginPage() {
   const { user, loading } = useUser();
   const router = useRouter();
@@ -86,6 +91,7 @@ export default function LoginPage() {
                 email: user.email,
                 displayName: user.displayName || name || 'New User',
                 photoURL: user.photoURL || '',
+                username: generateUsername(user.email!),
             };
             setDoc(userDocRef, userProfile, { merge: true })
             .catch(async (serverError) => {
@@ -134,7 +140,7 @@ export default function LoginPage() {
       
       router.push('/');
 
-    } catch (error: any) {
+    } catch (error: any) => {
       handleAuthError(error);
     } finally {
         setSubmitting(false);

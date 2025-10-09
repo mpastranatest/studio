@@ -18,7 +18,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { UserProfile } from '@/lib/types';
 import { useFirestore } from '@/firebase';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
 import { Edit, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -30,6 +30,7 @@ interface EditProfileDialogProps {
 
 const profileSchema = z.object({
   displayName: z.string().min(1, 'Display name is required'),
+  username: z.string().min(3, 'Username must be at least 3 characters long').regex(/^[a-zA-Z0-9_]+$/, 'Username can only contain letters, numbers, and underscores'),
   country: z.string().optional(),
   city: z.string().optional(),
 });
@@ -45,37 +46,55 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
   const {
     register,
     handleSubmit,
+    setError,
     formState: { errors },
   } = useForm<ProfileFormData>({
     resolver: zodResolver(profileSchema),
     defaultValues: {
       displayName: userProfile.displayName,
+      username: userProfile.username,
       country: userProfile.country || '',
       city: userProfile.city || '',
     },
   });
 
-  const onSubmit = (data: ProfileFormData) => {
+  const onSubmit = async (data: ProfileFormData) => {
     if (!firestore) return;
     setSubmitting(true);
-    const userDocRef = doc(firestore, 'users', userProfile.uid);
-    
-    updateDoc(userDocRef, data)
-      .then(() => {
-        toast({ title: 'Profile updated!' });
-        setOpen(false);
-      })
-      .catch((serverError: any) => {
+
+    try {
+      // Check for username uniqueness if it has been changed
+      if (data.username !== userProfile.username) {
+        const usersRef = collection(firestore, 'users');
+        const q = query(usersRef, where('username', '==', data.username));
+        const querySnapshot = await getDocs(q);
+        if (!querySnapshot.empty) {
+          setError('username', {
+            type: 'manual',
+            message: 'This username is already taken.',
+          });
+          setSubmitting(false);
+          return;
+        }
+      }
+
+      const userDocRef = doc(firestore, 'users', userProfile.uid);
+      await updateDoc(userDocRef, data);
+      
+      toast({ title: 'Profile updated!' });
+      setOpen(false);
+
+    } catch (serverError: any) {
+        const userDocRef = doc(firestore, 'users', userProfile.uid);
         const permissionError = new FirestorePermissionError({
           path: userDocRef.path,
           operation: 'update',
           requestResourceData: data,
         });
         errorEmitter.emit('permission-error', permissionError);
-      })
-      .finally(() => {
+    } finally {
         setSubmitting(false);
-      });
+    }
   };
 
   return (
@@ -95,6 +114,11 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
             <Label htmlFor="displayName">Display Name</Label>
             <Input id="displayName" {...register('displayName')} />
             {errors.displayName && <p className="text-sm text-destructive">{errors.displayName.message}</p>}
+          </div>
+           <div className="space-y-2">
+            <Label htmlFor="username">Username</Label>
+            <Input id="username" {...register('username')} />
+            {errors.username && <p className="text-sm text-destructive">{errors.username.message}</p>}
           </div>
           <div className="space-y-2">
             <Label htmlFor="country">Country</Label>

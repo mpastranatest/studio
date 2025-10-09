@@ -9,7 +9,7 @@ import type { Plant, UserProfile } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useUser } from '@/firebase/auth/use-user';
-import { Leaf, Users, MapPin, Star, Edit } from 'lucide-react';
+import { Leaf, Users, MapPin, Star, Edit, AtSign } from 'lucide-react';
 import { PlantCard } from '@/components/plant-card';
 import { FollowButton } from '@/components/follow-button';
 import { EditProfileDialog } from '@/components/edit-profile-dialog';
@@ -100,8 +100,11 @@ export default function ProfilePage() {
               </Avatar>
               <div className="flex-1 text-center sm:text-left">
                 <h1 className="text-3xl font-headline font-bold">{userProfile.displayName}</h1>
+                <p className="text-muted-foreground flex items-center justify-center sm:justify-start gap-1">
+                  <AtSign className="h-4 w-4" /> {userProfile.username}
+                </p>
                 {(userProfile.city || userProfile.country) && (
-                  <p className="text-muted-foreground flex items-center justify-center sm:justify-start gap-1">
+                  <p className="text-muted-foreground flex items-center justify-center sm:justify-start gap-1 mt-1">
                     <MapPin className="h-4 w-4" /> {userProfile.city}{userProfile.city && userProfile.country && ', '}{userProfile.country}
                   </p>
                 )}
