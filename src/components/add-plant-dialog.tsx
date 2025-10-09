@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, type ReactNode } from 'react';
@@ -32,20 +33,15 @@ type Step = 'upload' | 'identifying' | 'confirm';
 export function AddPlantDialog({ children, open, onOpenChange, onPlantAdded }: AddPlantDialogProps) {
   const [step, setStep] = useState<Step>('upload');
   const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imageDataUri, setImageDataUri] = useState<string | null>(null);
   const [identificationResult, setIdentificationResult] = useState<PlantIdentificationResult | null>(null);
   const [plantName, setPlantName] = useState('');
   const { toast } = useToast();
-
-  const imagePreviewUrl = useMemo(() => {
-    if (imageFile) {
-      return URL.createObjectURL(imageFile);
-    }
-    return null;
-  }, [imageFile]);
   
   const resetState = () => {
     setStep('upload');
     setImageFile(null);
+    setImageDataUri(null);
     setIdentificationResult(null);
     setPlantName('');
   };
@@ -61,51 +57,42 @@ export function AddPlantDialog({ children, open, onOpenChange, onPlantAdded }: A
     const file = event.target.files?.[0];
     if (file) {
       setImageFile(file);
+      const reader = new FileReader();
+      reader.readAsDataURL(file);
+      reader.onload = () => {
+          setImageDataUri(reader.result as string);
+      };
     }
   };
 
   const handleIdentify = async () => {
-    if (!imageFile) return;
+    if (!imageDataUri) return;
 
     setStep('identifying');
 
-    const reader = new FileReader();
-    reader.readAsDataURL(imageFile);
-    reader.onload = async () => {
-      const photoDataUri = reader.result as string;
-      try {
-        const result = await identifyPlantFromImage({ photoDataUri });
-        setIdentificationResult(result.plantIdentification);
-        setPlantName(result.plantIdentification.commonName);
-        setStep('confirm');
-      } catch (error) {
-        console.error('Plant identification failed:', error);
-        toast({
-          variant: 'destructive',
-          title: 'Identification Failed',
-          description: 'Could not identify the plant. Please try another image.',
-        });
-        setStep('upload');
-      }
-    };
-    reader.onerror = (error) => {
-        console.error('Error reading file:', error);
-        toast({
-          variant: 'destructive',
-          title: 'File Error',
-          description: 'There was an issue reading your image file.',
-        });
-        setStep('upload');
-    };
+    try {
+      const result = await identifyPlantFromImage({ photoDataUri: imageDataUri });
+      setIdentificationResult(result.plantIdentification);
+      setPlantName(result.plantIdentification.commonName);
+      setStep('confirm');
+    } catch (error) {
+      console.error('Plant identification failed:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Identification Failed',
+        description: 'Could not identify the plant. Please try another image.',
+      });
+      setStep('upload');
+    }
   };
 
   const handleSavePlant = () => {
-    if (!identificationResult || !plantName || !imagePreviewUrl) return;
+    if (!identificationResult || !plantName || !imageDataUri) return;
 
     onPlantAdded({
       name: plantName,
       scientificName: identificationResult.scientificName,
-      image: imagePreviewUrl,
+      image: imageDataUri,
       imageHint: `${plantName} plant`,
       care: {
         watering: 'Water when the top inch of soil feels dry.',
@@ -140,9 +127,9 @@ export function AddPlantDialog({ children, open, onOpenChange, onPlantAdded }: A
             </DialogDescription>
             <Card className="flex items-center justify-center p-6 border-2 border-dashed">
                 <div className="text-center space-y-2">
-                    {imagePreviewUrl ? (
+                    {imageDataUri ? (
                         <div className="relative w-48 h-48 mx-auto">
-                            <Image src={imagePreviewUrl} alt="Plant preview" fill className="rounded-md object-cover" />
+                            <Image src={imageDataUri} alt="Plant preview" fill className="rounded-md object-cover" />
                         </div>
                     ) : (
                         <Camera className="mx-auto h-12 w-12 text-muted-foreground" />
@@ -176,7 +163,7 @@ export function AddPlantDialog({ children, open, onOpenChange, onPlantAdded }: A
             <h3 className="text-2xl font-bold font-headline text-center">{identificationResult.commonName}</h3>
             <p className="text-sm text-center text-muted-foreground italic">{identificationResult.scientificName}</p>
             <div className="relative w-48 h-48 mx-auto rounded-full overflow-hidden border-4 border-secondary">
-              {imagePreviewUrl && <Image src={imagePreviewUrl} alt="Plant preview" fill className="object-cover" />}
+              {imageDataUri && <Image src={imageDataUri} alt="Plant preview" fill className="object-cover" />}
             </div>
             <div className="space-y-2 pt-2">
               <Label htmlFor="plant-name">Plant's Nickname</Label>
