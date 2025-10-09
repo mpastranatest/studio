@@ -11,7 +11,7 @@ export type Plant = {
     light: string;
     soil: string;
   };
-  wateringSchedule: 'frequent' | 'average' | 'minimum';
+  wateringSchedule: 'daily' | 'frequent' | 'average' | 'minimum';
   nextWatering: Date | Timestamp;
   userId: string;
 };

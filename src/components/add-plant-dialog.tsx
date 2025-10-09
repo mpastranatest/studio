@@ -99,7 +99,7 @@ export function AddPlantDialog({ children, open, onOpenChange, onPlantAdded }: A
         light: 'Most houseplants prefer bright, indirect light.',
         soil: 'Use a well-draining potting mix.',
       },
-      wateringSchedule: 'average',
+      wateringSchedule: 'daily',
     });
     handleOpenChange(false);
   };

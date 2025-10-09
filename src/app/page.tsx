@@ -28,6 +28,7 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import Link from 'next/link';
 import { UserSearch } from '@/components/user-search';
+import { addDays } from 'date-fns';
 
 export default function Home() {
   const { user, loading: userLoading } = useUser();
@@ -71,7 +72,7 @@ export default function Home() {
     const plantData = {
       ...newPlant,
       userId: user.uid,
-      nextWatering: serverTimestamp(),
+      nextWatering: addDays(new Date(), 1),
     };
 
     addDoc(plantsQuery, plantData)

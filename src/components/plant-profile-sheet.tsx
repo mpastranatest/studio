@@ -62,6 +62,7 @@ export function PlantProfileSheet({
   const handleSetReminder = () => {
     let days: number;
     switch(schedule) {
+      case 'daily': days = 1; break;
       case 'frequent': days = 3; break;
       case 'average': days = 7; break;
       case 'minimum': days = 14; break;
@@ -142,6 +143,7 @@ export function PlantProfileSheet({
                                 <SelectValue placeholder="Select frequency" />
                             </SelectTrigger>
                             <SelectContent>
+                                <SelectItem value="daily">Daily (every day)</SelectItem>
                                 <SelectItem value="frequent">Frequent (every 3 days)</SelectItem>
                                 <SelectItem value="average">Average (once a week)</SelectItem>
                                 <SelectItem value="minimum">Minimum (every 2 weeks)</SelectItem>
