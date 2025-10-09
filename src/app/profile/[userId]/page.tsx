@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -153,6 +154,8 @@ export default function ProfilePage() {
                             onSelect={() => {}} 
                             isFavorite={userProfile?.favoritePlantId === plant.id}
                             onSetFavorite={() => {}} // No-op on other's profile
+                            onWateringDue={() => {}} // No-op on other's profile
+                            onWater={() => {}} // No-op on other's profile
                         />
                     ))}
                 </div>
@@ -170,6 +173,8 @@ export default function ProfilePage() {
                         onSelect={() => {}} 
                         isFavorite={true}
                         onSetFavorite={() => {}} // No-op
+                        onWateringDue={() => {}} // No-op
+                        onWater={() => {}} // No-op
                     />
                 </div>
             </TabsContent>
