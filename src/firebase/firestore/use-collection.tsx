@@ -32,25 +32,38 @@ export function useCollection<T extends DocumentData>(
       return;
     }
     
-    // Check if query has changed
     if (queryRef.current !== q) {
       queryRef.current = q;
     }
 
     setLoading(true);
-    
+
+    // Perform a fast initial fetch
+    getDocs(q)
+      .then((snapshot) => {
+        const initialData = snapshotToData<T>(snapshot);
+        setData(initialData);
+        setLoading(false);
+      })
+      .catch((err) => {
+        console.error("Initial fetch failed:", err);
+        setError(err);
+        setLoading(false);
+      });
+
+    // Set up the real-time listener for subsequent updates
     const unsubscribe = onSnapshot(
       q,
       (snapshot) => {
-        const data = snapshotToData<T>(snapshot);
-        setData(data);
-        setLoading(false);
+        const updatedData = snapshotToData<T>(snapshot);
+        setData(updatedData);
+        if (loading) setLoading(false); // Ensure loading is false after listener provides data
         setError(null);
       },
       (err) => {
-        console.error(err);
+        console.error("Real-time listener failed:", err);
         setError(err);
-        setLoading(false);
+        if (loading) setLoading(false);
       }
     );
 
