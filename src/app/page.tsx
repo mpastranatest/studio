@@ -29,6 +29,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import Link from 'next/link';
 import { UserSearch } from '@/components/user-search';
 import { addDays, addMinutes } from 'date-fns';
+import { toDate } from '@/lib/utils';
 
 export default function Home() {
   const { user, loading: userLoading } = useUser();
@@ -83,8 +84,9 @@ export default function Home() {
     const plantData = {
       ...newPlant,
       userId: user.uid,
-      nextWatering: addDays(new Date(), 1),
-      ownedSince: new Date(),
+      nextWatering: Timestamp.fromDate(addDays(new Date(), 1)),
+      ownedSince: Timestamp.now(),
+      wateringSchedule: 'daily',
     };
 
     addDoc(plantsQuery, plantData)
@@ -105,8 +107,8 @@ export default function Home() {
     
     const dataToUpdate = {
       ...data,
-      nextWatering: Timestamp.fromDate(new Date(data.nextWatering)),
-      ownedSince: Timestamp.fromDate(new Date(data.ownedSince)),
+      nextWatering: Timestamp.fromDate(toDate(data.nextWatering)),
+      ownedSince: Timestamp.fromDate(toDate(data.ownedSince)),
     };
 
     updateDoc(plantRef, dataToUpdate)
@@ -300,5 +302,3 @@ export default function Home() {
     </div>
   );
 }
-
-    
