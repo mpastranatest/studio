@@ -107,6 +107,7 @@ export default function Home() {
     
     const dataToUpdate = {
       ...data,
+      // Ensure both dates are converted to Timestamps correctly
       nextWatering: Timestamp.fromDate(toDate(data.nextWatering)),
       ownedSince: Timestamp.fromDate(toDate(data.ownedSince)),
     };
@@ -120,8 +121,15 @@ export default function Home() {
         });
         errorEmitter.emit('permission-error', permissionError);
       });
+      
     if (selectedPlant?.id === id) {
-      setSelectedPlant(updatedPlant);
+        // Create a new object for the state update to ensure reactivity
+        const newSelectedPlant: Plant = {
+            ...updatedPlant,
+            nextWatering: dataToUpdate.nextWatering,
+            ownedSince: dataToUpdate.ownedSince
+        };
+        setSelectedPlant(newSelectedPlant);
     }
     // Reset notification status when reminder is updated
     setNotifiedPlantIds(prev => {
