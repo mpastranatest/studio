@@ -27,6 +27,7 @@ import {
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import Link from 'next/link';
+import { UserSearch } from '@/components/user-search';
 
 export default function Home() {
   const { user, loading: userLoading } = useUser();
@@ -159,7 +160,10 @@ export default function Home() {
           <Leaf className="h-6 w-6 text-primary" />
           <h1 className="text-xl font-headline tracking-tight text-foreground">LovePlants</h1>
         </div>
-        <div className="ml-auto flex items-center gap-4">
+        <div className="flex flex-1 items-center justify-end gap-4">
+          <div className="w-full flex-1 md:w-auto md:flex-none">
+            <UserSearch />
+          </div>
           <AddPlantDialog
             open={isAddPlantDialogOpen}
             onOpenChange={setAddPlantDialogOpen}

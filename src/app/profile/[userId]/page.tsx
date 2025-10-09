@@ -27,6 +27,7 @@ import {
 } from '@/components/ui/tabs';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { UserSearch } from '@/components/user-search';
 
 export default function ProfilePage() {
   const params = useParams();
@@ -89,6 +90,9 @@ export default function ProfilePage() {
             <Leaf className="h-6 w-6 text-primary" />
             <h1 className="text-xl font-headline tracking-tight text-foreground">LovePlants</h1>
         </Link>
+        <div className="ml-auto w-full max-w-sm">
+            <UserSearch />
+        </div>
       </header>
       <main className="flex-1 p-4 md:p-6">
         <Card className="mb-6">
