@@ -41,6 +41,9 @@ const nextConfig: NextConfig = {
   webpack: (config, { isServer }) => {
     // Fix for issues with canvas.node
     if (!isServer) {
+        if (!config.resolve.externals) {
+            config.resolve.externals = [];
+        }
         config.resolve.externals.push('canvas');
     }
     return config
