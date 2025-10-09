@@ -1,7 +1,8 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
+import Image from 'next/image';
 import {
   Dialog,
   DialogContent,
@@ -18,12 +19,15 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { UserProfile } from '@/lib/types';
-import { useFirestore } from '@/firebase';
+import { useFirestore, useAuth } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
-import { Edit, Loader2 } from 'lucide-react';
+import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { updateProfile as updateAuthProfile } from 'firebase/auth';
+import { Edit, Loader2, Camera } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 
 interface EditProfileDialogProps {
   userProfile: UserProfile;
@@ -42,7 +46,12 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
   const [open, setOpen] = useState(false);
   const [isSubmitting, setSubmitting] = useState(false);
   const firestore = useFirestore();
+  const auth = useAuth();
   const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [imageFile, setImageFile] = useState<File | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(userProfile.photoURL || null);
 
   const {
     register,
@@ -58,28 +67,76 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
     },
   });
 
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setImageFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+  
+  const getAvatarFallback = (name?: string | null) => {
+    if (!name) return 'U';
+    const parts = name.split(' ');
+    if (parts.length > 1) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return name[0].toUpperCase();
+  };
+
   const onSubmit = async (data: ProfileFormData) => {
-    if (!firestore) return;
+    if (!firestore || !auth?.currentUser) return;
     setSubmitting(true);
 
     const userDocRef = doc(firestore, 'users', userProfile.uid);
+    let photoURL = userProfile.photoURL;
 
-    updateDoc(userDocRef, data)
-      .then(() => {
+    try {
+        if (imageFile) {
+            const storage = getStorage();
+            const storageRef = ref(storage, `profile-pictures/${userProfile.uid}/${imageFile.name}`);
+            const snapshot = await uploadBytes(storageRef, imageFile);
+            photoURL = await getDownloadURL(snapshot.ref);
+        }
+
+        const updatedProfile: Partial<UserProfile> = {
+            ...data,
+            photoURL,
+        };
+        
+        // Update auth profile
+        await updateAuthProfile(auth.currentUser, { 
+            displayName: data.displayName, 
+            photoURL: photoURL
+        });
+
+        // Update firestore profile
+        await updateDoc(userDocRef, updatedProfile);
+
         toast({ title: 'Profile updated!' });
         setOpen(false);
-      })
-      .catch((serverError) => {
-        const permissionError = new FirestorePermissionError({
-          path: userDocRef.path,
-          operation: 'update',
-          requestResourceData: data,
+    } catch (error) {
+        console.error("Error updating profile: ", error);
+        toast({
+            variant: "destructive",
+            title: "Update Failed",
+            description: "Could not update profile. Please try again."
         });
-        errorEmitter.emit('permission-error', permissionError);
-      })
-      .finally(() => {
+        if (error instanceof FirestorePermissionError) {
+             const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'update',
+                requestResourceData: data,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }
+    } finally {
         setSubmitting(false);
-      });
+    }
   };
 
   return (
@@ -95,6 +152,32 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <div className="space-y-2 flex flex-col items-center">
+                <div className="relative">
+                    <Avatar className="h-24 w-24 border-4 border-secondary">
+                        <AvatarImage src={imagePreview || undefined} alt={userProfile.displayName} />
+                        <AvatarFallback>{getAvatarFallback(userProfile.displayName)}</AvatarFallback>
+                    </Avatar>
+                    <Button 
+                        type="button" 
+                        variant="outline" 
+                        size="icon" 
+                        className="absolute bottom-0 right-0 rounded-full"
+                        onClick={() => fileInputRef.current?.click()}
+                    >
+                        <Camera className="h-4 w-4"/>
+                        <span className="sr-only">Change photo</span>
+                    </Button>
+                    <Input 
+                        id="photoURL" 
+                        type="file" 
+                        className="hidden" 
+                        accept="image/png, image/jpeg, image/gif"
+                        ref={fileInputRef}
+                        onChange={handleFileChange}
+                    />
+                </div>
+            </div>
           <div className="space-y-2">
             <Label htmlFor="displayName">Display Name</Label>
             <Input id="displayName" {...register('displayName')} />
