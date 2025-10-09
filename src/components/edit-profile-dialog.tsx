@@ -63,37 +63,51 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
     if (!firestore) return;
     setSubmitting(true);
 
-    // Check for username uniqueness if it has been changed
+    const userDocRef = doc(firestore, 'users', userProfile.uid);
+
+    const updateProfile = () => {
+        updateDoc(userDocRef, data)
+        .then(() => {
+            toast({ title: 'Profile updated!' });
+            setOpen(false);
+        })
+        .catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+            path: userDocRef.path,
+            operation: 'update',
+            requestResourceData: data,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        }).finally(() => {
+            setSubmitting(false);
+        });
+    }
+
     if (data.username !== userProfile.username) {
         const usersRef = collection(firestore, 'users');
         const q = query(usersRef, where('username', '==', data.username));
-        const querySnapshot = await getDocs(q);
-        if (!querySnapshot.empty) {
-          setError('username', {
-            type: 'manual',
-            message: 'This username is already taken.',
-          });
-          setSubmitting(false);
-          return;
-        }
-    }
-
-    const userDocRef = doc(firestore, 'users', userProfile.uid);
-    updateDoc(userDocRef, data)
-      .then(() => {
-        toast({ title: 'Profile updated!' });
-        setOpen(false);
-      })
-      .catch((serverError) => {
-        const permissionError = new FirestorePermissionError({
-          path: userDocRef.path,
-          operation: 'update',
-          requestResourceData: data,
+        
+        getDocs(q).then((querySnapshot) => {
+            if (!querySnapshot.empty) {
+                setError('username', {
+                    type: 'manual',
+                    message: 'This username is already taken.',
+                });
+                setSubmitting(false);
+            } else {
+                updateProfile();
+            }
+        }).catch((serverError) => {
+            const permissionError = new FirestorePermissionError({
+                path: usersRef.path,
+                operation: 'list', 
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            setSubmitting(false);
         });
-        errorEmitter.emit('permission-error', permissionError);
-      }).finally(() => {
-          setSubmitting(false);
-      });
+    } else {
+        updateProfile();
+    }
   };
 
   return (
