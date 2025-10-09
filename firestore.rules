@@ -1,61 +1,43 @@
 /**
- * @fileoverview Firestore Security Rules for Plant Database App
+ * @fileoverview Firestore Security Rules for the Plant Tracker application.
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for user profiles and plant collections.
- * Users can only read and write their own profile data and plant data.
- * Follow relationships are also governed by user-ownership, allowing users to manage their followers and following lists.
- * Listing the root `/users` collection is explicitly denied.
+ * This ruleset enforces a strict user-ownership model for user profiles and their associated data (plants, followers, and followings).
+ * Only authenticated users can access their own data, and no public listing of user profiles is allowed.
  *
  * Data Structure:
  * - /users/{userId}: Stores public user profile information.
- * - /users/{userId}/plants/{plantId}: Stores the plants for a specific user.
- * - /users/{userId}/followers/{followerId}: List of users who follow the user.
- * - /users/{userId}/following/{followingId}: List of users the user is following.
+ * - /users/{userId}/plants/{plantId}: Stores plants owned by a specific user.
+ * - /users/{userId}/followers/{followerId}: Stores follower relationships for a user.
+ * - /users/{userId}/following/{followingId}: Stores following relationships for a user.
  *
  * Key Security Decisions:
- * - User listing is disallowed for privacy.
- * - All data is private unless explicitly made public through application logic (not rules).
- * - Ambiguous relationships default to strict owner-only access.
+ * - User profiles are not publicly listable.
+ * - All data is nested under /users/{userId}, enforcing ownership.
+ * - Default security posture for ambiguous relationships is strict owner-only access.
  *
  * Denormalization for Authorization:
- *  - The `userId` field is present on each Plant document to simplify ownership checks.
+ * - Plant documents include a `userId` field to easily verify ownership without additional reads.
+ *
+ * Structural Segregation:
+ * - Private user data and public content are separated into user-specific subcollections and top-level collections, respectively.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Enforces access control for the root `/users` collection. Listing all users is denied.
-     * @path /users
-     * @allow (get) Authenticated user can get their own profile.
-     * @deny (list) No user can list all users.
-     * @principle Prevents unauthorized listing of user profiles.
-     */
-    match /users {
-      allow get: if false;
-      allow list: if false;
-      allow create: if false;
-      allow update: if false;
-      allow delete: if false;
-    }
-
-    /**
-     * @description Enforces access control for individual user profiles. Users can only read and write their own profile data.
+     * @description Protects the /users collection, ensuring only authenticated users can access their own profile.
      * @path /users/{userId}
-     * @allow (create) Authenticated user can create their own profile.
-     * @allow (get, update, delete) Authenticated user can get, update, or delete their own profile.
-     * @deny (create, update, delete) If the authenticated user ID does not match the {userId} in the path.
-     * @principle Enforces document ownership for user profiles.
+     * @allow (create) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can create their profile at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62 if their auth UID matches.
+     * @allow (get) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can get their profile at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62.
+     * @allow (update) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can update their profile at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62.
+     * @allow (delete) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can delete their profile at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62.
+     * @deny (list) - Prevents listing all user profiles.
+     * @deny (create) - User 'randomUserId' cannot create a profile under another user's ID (e.g., /users/KwTXHt1l7iMxIiEddbd4GtlC8L62).
+     * @principle Enforces document ownership for all operations.
      */
     match /users/{userId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
       allow get: if isOwner(userId);
       allow list: if false;
       allow create: if isOwner(userId) && request.resource.data.uid == userId;
@@ -64,21 +46,17 @@ service cloud.firestore {
     }
 
     /**
-     * @description Enforces access control for a user's plant collection. Users can only manage their own plants.
+     * @description Protects the /users/{userId}/plants collection, ensuring only the owner can manage their plants.
      * @path /users/{userId}/plants/{plantId}
-     * @allow (create) Authenticated user can create a plant in their own collection.
-     * @allow (get, update, delete) Authenticated user can get, update, or delete a plant in their own collection.
-     * @deny (create, update, delete) If the authenticated user ID does not match the {userId} in the path.
-     * @principle Enforces document ownership for plant data.
+     * @allow (create) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can create a plant at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/plants/somePlantId.
+     * @allow (get) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can get a plant at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/plants/somePlantId.
+     * @allow (list) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can list plants at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/plants.
+     * @allow (update) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can update a plant at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/plants/somePlantId.
+     * @allow (delete) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can delete a plant at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/plants/somePlantId.
+     * @deny (create) - User 'randomUserId' cannot create a plant under another user's plants collection.
+     * @principle Enforces document ownership for all plant operations.
      */
     match /users/{userId}/plants/{plantId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-      function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
       allow get: if isOwner(userId);
       allow list: if isOwner(userId);
       allow create: if isOwner(userId) && request.resource.data.userId == userId;
@@ -86,22 +64,18 @@ service cloud.firestore {
       allow delete: if isExistingOwner(userId);
     }
 
-    /**
-     * @description Enforces access control for a user's followers list. Users can only manage their own followers.
+        /**
+     * @description Protects the /users/{userId}/followers collection, ensuring only the owner can manage their followers.
      * @path /users/{userId}/followers/{followerId}
-     * @allow (create) Authenticated user can add a follower to their own list.
-     * @allow (get, update, delete) Authenticated user can get, update, or delete a follower from their own list.
-     * @deny (create, update, delete) If the authenticated user ID does not match the {userId} in the path.
-     * @principle Enforces document ownership for followers data.
+     * @allow (create) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can create a follower relationship at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/followers/someFollowerId.
+     * @allow (get) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can get a follower relationship at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/followers/someFollowerId.
+     * @allow (list) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can list followers at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/followers.
+     * @allow (update) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can update a follower relationship at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/followers/someFollowerId.
+     * @allow (delete) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can delete a follower relationship at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/followers/someFollowerId.
+     * @deny (create) - User 'randomUserId' cannot create a follower relationship under another user's follower collection.
+     * @principle Enforces document ownership for all follower operations.
      */
     match /users/{userId}/followers/{followerId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-       function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
       allow get: if isOwner(userId);
       allow list: if isOwner(userId);
       allow create: if isOwner(userId);
@@ -110,26 +84,35 @@ service cloud.firestore {
     }
 
     /**
-     * @description Enforces access control for a user's following list. Users can only manage the users they follow.
+     * @description Protects the /users/{userId}/following collection, ensuring only the owner can manage their followings.
      * @path /users/{userId}/following/{followingId}
-     * @allow (create) Authenticated user can add a user to their own following list.
-     * @allow (get, update, delete) Authenticated user can get, update, or delete a user from their own following list.
-     * @deny (create, update, delete) If the authenticated user ID does not match the {userId} in the path.
-     * @principle Enforces document ownership for following data.
+     * @allow (create) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can create a following relationship at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/following/someFollowingId.
+     * @allow (get) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can get a following relationship at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/following/someFollowingId.
+     * @allow (list) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can list followings at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/following.
+     * @allow (update) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can update a following relationship at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/following/someFollowingId.
+     * @allow (delete) - User 'KwTXHt1l7iMxIiEddbd4GtlC8L62' can delete a following relationship at /users/KwTXHt1l7iMxIiEddbd4GtlC8L62/following/someFollowingId.
+     * @deny (create) - User 'randomUserId' cannot create a following relationship under another user's following collection.
+     * @principle Enforces document ownership for all following operations.
      */
     match /users/{userId}/following/{followingId} {
-      function isOwner(userId) {
-        return request.auth != null && request.auth.uid == userId;
-      }
-       function isExistingOwner(userId) {
-        return isOwner(userId) && resource != null;
-      }
-
       allow get: if isOwner(userId);
       allow list: if isOwner(userId);
       allow create: if isOwner(userId);
       allow update: if isExistingOwner(userId);
       allow delete: if isExistingOwner(userId);
     }
+  }
+
+  // Helper functions
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  function isOwner(userId) {
+    return isSignedIn() && request.auth.uid == userId;
+  }
+
+  function isExistingOwner(userId) {
+    return isOwner(userId) && resource != null;
   }
 }
