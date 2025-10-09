@@ -32,4 +32,6 @@ export type UserProfile = {
   city?: string;
   favoritePlantId?: string | null;
   photoURL?: string;
+  careStreak?: number;
+  lastWateredDate?: string;
 }

@@ -28,7 +28,7 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import Link from 'next/link';
 import { UserSearch } from '@/components/user-search';
-import { addDays, addMinutes } from 'date-fns';
+import { addDays, addMinutes, isToday, isYesterday, startOfDay } from 'date-fns';
 import { toDate } from '@/lib/utils';
 
 export default function Home() {
@@ -153,10 +153,39 @@ export default function Home() {
         nextWatering = addDays(new Date(), 7);
     }
     handleUpdatePlant({ ...plant, nextWatering });
+    updateCareStreak();
     toast({
         title: "Watered!",
         description: `Next watering for ${plant.name} is scheduled.`
     })
+  };
+
+  const updateCareStreak = () => {
+    if (!userProfileRef || !userProfile) return;
+
+    const today = startOfDay(new Date());
+    const lastWatered = userProfile.lastWateredDate ? toDate(userProfile.lastWateredDate) : null;
+    let newStreak = userProfile.careStreak || 0;
+
+    if (!lastWatered) {
+      // First watering ever
+      newStreak = 1;
+    } else if (!isToday(lastWatered)) {
+        if (isYesterday(lastWatered)) {
+            // Continued the streak
+            newStreak++;
+        } else {
+            // Missed a day, reset streak
+            newStreak = 1;
+        }
+    }
+    // If watered today, streak doesn't change until tomorrow.
+
+    const profileUpdate: Partial<UserProfile> = {
+        careStreak: newStreak,
+        lastWateredDate: today.toISOString(),
+    }
+    updateDoc(userProfileRef, profileUpdate);
   };
   
   const handleDeletePlant = (plantId: string) => {

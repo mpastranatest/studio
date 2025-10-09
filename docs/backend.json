@@ -31,6 +31,15 @@
         },
         "favoritePlantId": {
           "type": "string"
+        },
+        "careStreak": {
+          "type": "number",
+          "description": "The user's current plant care streak."
+        },
+        "lastWateredDate": {
+          "type": "string",
+          "format": "date-time",
+          "description": "The last date the user watered a plant."
         }
       },
       "required": [

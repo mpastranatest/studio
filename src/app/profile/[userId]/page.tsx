@@ -10,7 +10,7 @@ import type { Plant, UserProfile } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { useUser } from '@/firebase/auth/use-user';
-import { Leaf, Users, MapPin, Star, Edit, AtSign } from 'lucide-react';
+import { Leaf, Users, MapPin, Star, Edit, AtSign, Flame } from 'lucide-react';
 import { PlantCard } from '@/components/plant-card';
 import { FollowButton } from '@/components/follow-button';
 import { EditProfileDialog } from '@/components/edit-profile-dialog';
@@ -126,6 +126,12 @@ export default function ProfilePage() {
                         <Users className="h-4 w-4 text-primary" />
                         <span>{following?.length ?? 0} Following</span>
                     </div>
+                    {userProfile.careStreak > 0 && (
+                        <div className="flex items-center gap-1 font-semibold text-amber-600">
+                            <Flame className="h-4 w-4" />
+                            <span>{userProfile.careStreak} Day Streak</span>
+                        </div>
+                    )}
                 </div>
               </div>
               <div className="sm:ml-auto">
@@ -153,8 +159,8 @@ export default function ProfilePage() {
                             plant={plant} 
                             onSelect={() => {}} 
                             isFavorite={userProfile?.favoritePlantId === plant.id}
-                            onSetFavorite={() => {}} // No-op on other's profile
-                            onWateringDue={() => {}} // No-op on other's profile
+                            onSetFavorite={() => {}}
+                            onWateringDue={() => {}}
                         />
                     ))}
                 </div>
@@ -171,8 +177,8 @@ export default function ProfilePage() {
                         plant={favoritePlant} 
                         onSelect={() => {}} 
                         isFavorite={true}
-                        onSetFavorite={() => {}} // No-op
-                        onWateringDue={() => {}} // No-op
+                        onSetFavorite={() => {}}
+                        onWateringDue={() => {}}
                     />
                 </div>
             </TabsContent>
