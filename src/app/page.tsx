@@ -28,7 +28,7 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import { FirestorePermissionError } from '@/firebase/errors';
 import Link from 'next/link';
 import { UserSearch } from '@/components/user-search';
-import { addDays } from 'date-fns';
+import { addDays, addMinutes } from 'date-fns';
 
 export default function Home() {
   const { user, loading: userLoading } = useUser();
@@ -116,13 +116,43 @@ export default function Home() {
         });
         errorEmitter.emit('permission-error', permissionError);
       });
-    setSelectedPlant(updatedPlant);
+    if (selectedPlant?.id === id) {
+      setSelectedPlant(updatedPlant);
+    }
     // Reset notification status when reminder is updated
     setNotifiedPlantIds(prev => {
         const newSet = new Set(prev);
         newSet.delete(id);
         return newSet;
     });
+  };
+
+  const handleWaterPlant = (plant: Plant) => {
+    let nextWatering: Date;
+    switch(plant.wateringSchedule) {
+      case 'daily': 
+        nextWatering = addDays(new Date(), 1); 
+        break;
+      case 'frequent': 
+        nextWatering = addDays(new Date(), 3); 
+        break;
+      case 'average': 
+        nextWatering = addDays(new Date(), 7); 
+        break;
+      case 'minimum': 
+        nextWatering = addDays(new Date(), 14); 
+        break;
+      case 'test':
+        nextWatering = addMinutes(new Date(), 1);
+        break;
+      default: 
+        nextWatering = addDays(new Date(), 7);
+    }
+    handleUpdatePlant({ ...plant, nextWatering });
+    toast({
+        title: "Watered!",
+        description: `Next watering for ${plant.name} is scheduled.`
+    })
   };
   
   const handleDeletePlant = (plantId: string) => {
@@ -235,6 +265,7 @@ export default function Home() {
                 isFavorite={userProfile?.favoritePlantId === plant.id}
                 onSetFavorite={() => handleSetFavorite(plant.id)}
                 onWateringDue={handleWateringDue}
+                onWater={() => handleWaterPlant(plant)}
               />
             ))}
           </div>
@@ -267,3 +298,5 @@ export default function Home() {
     </div>
   );
 }
+
+    
