@@ -19,7 +19,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { UserProfile } from '@/lib/types';
-import { useFirestore, useAuth, useFirebaseApp } from '@/firebase';
+import { useFirestore, useAuth, useStorage } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { updateProfile as updateAuthProfile } from 'firebase/auth';
@@ -47,7 +47,7 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
   const [isSubmitting, setSubmitting] = useState(false);
   const firestore = useFirestore();
   const auth = useAuth();
-  const app = useFirebaseApp();
+  const storage = useStorage();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -90,7 +90,7 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
   };
 
   const onSubmit = async (data: ProfileFormData) => {
-    if (!firestore || !auth?.currentUser || !app) return;
+    if (!firestore || !auth?.currentUser || !storage) return;
     setSubmitting(true);
 
     const userDocRef = doc(firestore, 'users', userProfile.uid);
@@ -98,7 +98,6 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
 
     try {
         if (imageFile) {
-            const storage = getStorage(app);
             const storageRef = ref(storage, `profile-pictures/${userProfile.uid}/${imageFile.name}`);
             const snapshot = await uploadBytes(storageRef, imageFile);
             photoURL = await getDownloadURL(snapshot.ref);
@@ -125,6 +124,8 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
                 requestResourceData: updatedProfileData,
             });
             errorEmitter.emit('permission-error', permissionError);
+            // Re-throw to be caught by the outer catch block
+            throw serverError;
         });
 
         toast({ title: 'Profile updated!' });
