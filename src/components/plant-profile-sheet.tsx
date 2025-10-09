@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import type { Plant } from '@/lib/types';
-import { Droplets, Sun, Sprout, Bell, Trash2 } from 'lucide-react';
+import { Droplets, Sun, Sprout, Bell, Trash2, CalendarIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { addDays, addMinutes, format } from 'date-fns';
 import {
@@ -34,6 +34,9 @@ import {
 } from "@/components/ui/alert-dialog"
 import { toDate } from '@/lib/utils';
 import type { Timestamp } from 'firebase/firestore';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Calendar } from './ui/calendar';
+import { cn } from '@/lib/utils';
 
 type PlantProfileSheetProps = {
   plant: Plant;
@@ -52,11 +55,13 @@ export function PlantProfileSheet({
 }: PlantProfileSheetProps) {
   const [schedule, setSchedule] = useState<Plant['wateringSchedule']>(plant.wateringSchedule);
   const [nextWateringDate, setNextWateringDate] = useState<Date | Timestamp>(plant.nextWatering);
+  const [ownedSinceDateState, setOwnedSinceDate] = useState<Date | Timestamp>(plant.ownedSince);
   const [isDeleteAlertOpen, setDeleteAlertOpen] = useState(false);
 
   useEffect(() => {
     setSchedule(plant.wateringSchedule);
     setNextWateringDate(plant.nextWatering);
+    setOwnedSinceDate(plant.ownedSince);
   }, [plant]);
 
   const handleSetReminder = () => {
@@ -83,7 +88,15 @@ export function PlantProfileSheet({
     onUpdatePlant({ ...plant, nextWatering, wateringSchedule: schedule });
   };
   
+  const handleOwnedSinceUpdate = (date: Date | undefined) => {
+    if (date) {
+        setOwnedSinceDate(date);
+        onUpdatePlant({ ...plant, ownedSince: date });
+    }
+  };
+
   const safeNextWateringDate = nextWateringDate ? toDate(nextWateringDate) : new Date();
+  const safeOwnedSinceDate = ownedSinceDateState ? toDate(ownedSinceDateState) : new Date();
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -137,6 +150,34 @@ export function PlantProfileSheet({
                   <p className="text-sm text-muted-foreground">{plant.care.soil}</p>
                 </div>
               </div>
+            </div>
+
+            <Separator className="my-6" />
+            
+            <div className="space-y-4">
+                <h3 className="font-headline text-xl font-semibold">Owned Since</h3>
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button
+                        variant={"outline"}
+                        className={cn(
+                            "w-full justify-start text-left font-normal",
+                            !safeOwnedSinceDate && "text-muted-foreground"
+                        )}
+                        >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {safeOwnedSinceDate ? format(safeOwnedSinceDate, "PPP") : <span>Pick a date</span>}
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0">
+                        <Calendar
+                        mode="single"
+                        selected={safeOwnedSinceDate}
+                        onSelect={handleOwnedSinceUpdate}
+                        initialFocus
+                        />
+                    </PopoverContent>
+                </Popover>
             </div>
 
             <Separator className="my-6" />
