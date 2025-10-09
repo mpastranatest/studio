@@ -39,6 +39,36 @@ export default function LoginPage() {
     }
   }, [user, loading, router]);
 
+  const createProfileIfNotExists = async (user: User) => {
+    if (!firestore) return;
+    const userDocRef = doc(firestore, 'users', user.uid);
+    try {
+        const userDoc = await getDoc(userDocRef);
+        if (!userDoc.exists()) {
+            const userProfile = {
+                uid: user.uid,
+                email: user.email,
+                displayName: user.displayName || name || 'New User',
+                username: generateUsername(user.email!),
+                photoURL: user.photoURL || '',
+                country: '',
+                city: '',
+            };
+            setDoc(userDocRef, userProfile, { merge: true })
+            .catch(async (serverError) => {
+              const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'create',
+                requestResourceData: userProfile,
+              });
+              errorEmitter.emit('permission-error', permissionError);
+            });
+        }
+    } catch(e) {
+        console.error("Error creating user profile", e)
+    }
+  };
+
   if (loading) {
     return <div className="flex min-h-screen w-full flex-col items-center justify-center bg-background">Loading...</div>;
   }
@@ -80,34 +110,6 @@ export default function LoginPage() {
     });
   }
 
-  const createProfileIfNotExists = async (user: User) => {
-    if (!firestore) return;
-    const userDocRef = doc(firestore, 'users', user.uid);
-    try {
-        const userDoc = await getDoc(userDocRef);
-        if (!userDoc.exists()) {
-            const userProfile = {
-                uid: user.uid,
-                email: user.email,
-                displayName: user.displayName || name || 'New User',
-                photoURL: user.photoURL || '',
-                username: generateUsername(user.email!),
-            };
-            setDoc(userDocRef, userProfile, { merge: true })
-            .catch(async (serverError) => {
-              const permissionError = new FirestorePermissionError({
-                path: userDocRef.path,
-                operation: 'create',
-                requestResourceData: userProfile,
-              });
-              errorEmitter.emit('permission-error', permissionError);
-            });
-        }
-    } catch(e) {
-        console.error("Error creating user profile", e)
-    }
-  };
-
   const handleLogin = async () => {
     setSubmitting(true);
     const auth = getAuth();
@@ -140,7 +142,7 @@ export default function LoginPage() {
       
       router.push('/');
 
-    } catch (error: any) => {
+    } catch (error: any) {
       handleAuthError(error);
     } finally {
         setSubmitting(false);
