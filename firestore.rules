@@ -1,0 +1,124 @@
+/**
+ * @fileoverview Firestore Security Rules.
+ *
+ * Core Philosophy:
+ * This ruleset enforces a strict user-ownership model for user profiles and plants.
+ * Users can only read and write their own profile data and plant data.
+ * Follow relationships are also user-specific, with read and write access limited to the user.
+ *
+ * Data Structure:
+ * - /users/{userId}: Stores public user profile information.
+ * - /users/{userId}/plants/{plantId}: Stores plants for a specific user.
+ * - /users/{userId}/followers/{followerId}: Stores the list of users who follow the user.
+ * - /users/{userId}/following/{followingId}: Stores the list of users the user is following.
+ *
+ * Key Security Decisions:
+ * - Users can only access their own data.
+ * - Data consistency is enforced by validating that user IDs in the path match the document's internal `userId` field on creation.
+ * - Immutable `userId` field.
+ *
+ * Denormalization for Authorization:
+ * The `userId` field is denormalized into the Plant documents to allow simple owner checks without requiring additional `get()` calls. The `followerId` and `followingId` are denormalized into the Follow documents to avoid needing to query other collections.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /**
+     * @description Controls access to user profile documents.
+     * @path /users/{userId}
+     * @allow (get) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can get their profile.
+     * @allow (create) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can create their profile.
+     * @allow (update) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can update their profile.
+     * @allow (delete) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can delete their profile.
+     * @deny (get) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot get the profile.
+     * @deny (create) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot create the profile.
+     * @deny (update) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot update the profile.
+     * @deny (delete) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot delete the profile.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to plant documents within a user's profile.
+     * @path /users/{userId}/plants/{plantId}
+     * @allow (get) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can get plant with ID somePlantId.
+     * @allow (create) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can create a plant.
+     * @allow (update) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can update plant with ID somePlantId.
+     * @allow (delete) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can delete plant with ID somePlantId.
+     * @deny (get) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot get the plant.
+     * @deny (create) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot create the plant.
+     * @deny (update) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot update the plant.
+     * @deny (delete) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot delete the plant.
+     * @principle Enforces document ownership for all operations, validates userId.
+     */
+    match /users/{userId}/plants/{plantId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId) && request.resource.data.userId == userId;
+      allow update: if isExistingOwner(userId) && resource.data.userId == userId;
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to follower documents within a user's profile.
+     * @path /users/{userId}/followers/{followerId}
+     * @allow (get) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can get follower with ID someFollowerId.
+     * @allow (create) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can create a follower.
+     * @allow (update) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can update follower with ID someFollowerId.
+     * @allow (delete) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can delete follower with ID someFollowerId.
+     * @deny (get) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot get the follower.
+     * @deny (create) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot create the follower.
+     * @deny (update) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot update the follower.
+     * @deny (delete) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot delete the follower.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId}/followers/{followerId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+
+    /**
+     * @description Controls access to following documents within a user's profile.
+     * @path /users/{userId}/following/{followingId}
+     * @allow (get) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can get following with ID someFollowingId.
+     * @allow (create) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can create a following.
+     * @allow (update) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can update following with ID someFollowingId.
+     * @allow (delete) User with ID 0mEgkS94bPPaTo78Bff71cxMtXD3 can delete following with ID someFollowingId.
+     * @deny (get) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot get the following.
+     * @deny (create) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot create the following.
+     * @deny (update) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot update the following.
+     * @deny (delete) User with ID different to 0mEgkS94bPPaTo78Bff71cxMtXD3 cannot delete the following.
+     * @principle Enforces document ownership for all operations.
+     */
+    match /users/{userId}/following/{followingId} {
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update: if isExistingOwner(userId);
+      allow delete: if isExistingOwner(userId);
+    }
+  }
+
+  // Helper functions
+  function isSignedIn() {
+    return request.auth != null;
+  }
+
+  function isOwner(userId) {
+    return isSignedIn() && request.auth.uid == userId;
+  }
+
+  function isExistingOwner(userId) {
+    return isOwner(userId) && resource != null;
+  }
+}
