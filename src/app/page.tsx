@@ -29,6 +29,7 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import Link from 'next/link';
 import { UserSearch } from '@/components/user-search';
 import { addDays } from 'date-fns';
+import { toDate } from '@/lib/utils';
 
 export default function Home() {
   const { user, loading: userLoading } = useUser();
@@ -53,12 +54,32 @@ export default function Home() {
   const [selectedPlant, setSelectedPlant] = useState<Plant | null>(null);
   const [isAddPlantDialogOpen, setAddPlantDialogOpen] = useState(false);
   const [isProfileSheetOpen, setProfileSheetOpen] = useState(false);
+  const [notifiedPlantIds, setNotifiedPlantIds] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     if (!userLoading && !user) {
       router.push('/login');
     }
   }, [user, userLoading, router]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (!plants) return;
+      
+      plants.forEach(plant => {
+        const nextWateringDate = toDate(plant.nextWatering);
+        if (nextWateringDate <= new Date() && !notifiedPlantIds.has(plant.id)) {
+          toast({
+            title: 'Watering Reminder',
+            description: `${plant.name} needs watering!`,
+          });
+          setNotifiedPlantIds(prev => new Set(prev).add(plant.id));
+        }
+      });
+    }, 60000); // Check every minute
+
+    return () => clearInterval(interval);
+  }, [plants, toast, notifiedPlantIds]);
 
   const handleSignOut = async () => {
     const auth = getAuth();
@@ -91,7 +112,6 @@ export default function Home() {
     const { id, ...data } = updatedPlant;
     const plantRef = doc(firestore, `users/${user.uid}/plants`, id);
     
-    // Convert Date to Timestamp before updating
     const dataToUpdate = {
       ...data,
       nextWatering: Timestamp.fromDate(new Date(data.nextWatering)),
@@ -107,6 +127,12 @@ export default function Home() {
         errorEmitter.emit('permission-error', permissionError);
       });
     setSelectedPlant(updatedPlant);
+    // Reset notification status when reminder is updated
+    setNotifiedPlantIds(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(id);
+        return newSet;
+    });
   };
   
   const handleDeletePlant = (plantId: string) => {
