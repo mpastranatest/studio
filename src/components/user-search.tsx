@@ -49,9 +49,9 @@ export function UserSearch() {
       setLoading(false);
       setShowResults(false);
     }
-  }, [debouncedSearchTerm]);
+  }, [debouncedSearchTerm, firestore]);
 
-  const performSearch = async (username: string) => {
+  const performSearch = (username: string) => {
     if (!firestore) {
       setLoading(false);
       return;
@@ -71,7 +71,7 @@ export function UserSearch() {
         })
         .catch(err => {
             const permissionError = new FirestorePermissionError({
-                path: q.path,
+                path: 'users',
                 operation: 'list',
             });
             errorEmitter.emit('permission-error', permissionError);
