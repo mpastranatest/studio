@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
@@ -104,14 +105,23 @@ export default function Home() {
     if (!firestore || !user) return;
     const { id, ...data } = updatedPlant;
     const plantRef = doc(firestore, `users/${user.uid}/plants`, id);
-    
-    const dataToUpdate = {
+
+    const dataToUpdate: any = {
       ...data,
-      // Ensure both dates are converted to Timestamps correctly
-      nextWatering: Timestamp.fromDate(toDate(data.nextWatering)),
-      ownedSince: Timestamp.fromDate(toDate(data.ownedSince)),
     };
 
+    if (data.nextWatering) {
+      dataToUpdate.nextWatering = Timestamp.fromDate(toDate(data.nextWatering));
+    }
+    
+    // Check if ownedSince exists before converting
+    if (data.ownedSince) {
+      dataToUpdate.ownedSince = Timestamp.fromDate(toDate(data.ownedSince));
+    } else {
+      // If it doesn't exist (e.g., for older plants before this field was added), set it to now.
+      dataToUpdate.ownedSince = Timestamp.now();
+    }
+    
     updateDoc(plantRef, dataToUpdate)
       .catch(async (serverError) => {
         const permissionError = new FirestorePermissionError({
@@ -123,7 +133,6 @@ export default function Home() {
       });
       
     if (selectedPlant?.id === id) {
-        // Create a new object for the state update to ensure reactivity
         const newSelectedPlant: Plant = {
             ...updatedPlant,
             nextWatering: dataToUpdate.nextWatering,
@@ -131,7 +140,6 @@ export default function Home() {
         };
         setSelectedPlant(newSelectedPlant);
     }
-    // Reset notification status when reminder is updated
     setNotifiedPlantIds(prev => {
         const newSet = new Set(prev);
         newSet.delete(id);
