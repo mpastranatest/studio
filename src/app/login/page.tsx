@@ -84,7 +84,7 @@ export default function LoginPage() {
             const userProfile = {
                 uid: user.uid,
                 email: user.email,
-                displayName: user.displayName || 'New User',
+                displayName: user.displayName || name || 'New User',
                 photoURL: user.photoURL || '',
             };
             setDoc(userDocRef, userProfile, { merge: true })
@@ -130,24 +130,7 @@ export default function LoginPage() {
       const user = userCredential.user;
       
       await updateProfile(user, { displayName: name });
-
-      const userProfile = {
-        uid: user.uid,
-        email: user.email,
-        displayName: name,
-        photoURL: user.photoURL || '',
-      };
-
-      const userDocRef = doc(firestore, 'users', user.uid);
-      setDoc(userDocRef, userProfile, { merge: true })
-        .catch(async (serverError) => {
-          const permissionError = new FirestorePermissionError({
-            path: userDocRef.path,
-            operation: 'create',
-            requestResourceData: userProfile,
-          });
-          errorEmitter.emit('permission-error', permissionError);
-        });
+      await createProfileIfNotExists(user);
       
       router.push('/');
 
