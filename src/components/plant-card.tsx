@@ -102,7 +102,7 @@ export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite, onWateri
           )}
         </CardContent>
       </div>
-      {isDue && (
+      {isDue && onWater && (
         <CardFooter className="p-4 pt-0">
           <Button onClick={handleWaterClick} className="w-full">
             <Droplets className="mr-2 h-4 w-4" />
@@ -113,5 +113,3 @@ export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite, onWateri
     </Card>
   );
 }
-
-    
