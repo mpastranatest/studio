@@ -62,39 +62,38 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
     if (!firestore) return;
     setSubmitting(true);
 
-    try {
-      // Check for username uniqueness if it has been changed
-      if (data.username !== userProfile.username) {
+    // Check for username uniqueness if it has been changed
+    if (data.username !== userProfile.username) {
         const usersRef = collection(firestore, 'users');
         const q = query(usersRef, where('username', '==', data.username));
         const querySnapshot = await getDocs(q);
         if (!querySnapshot.empty) {
-          setError('username', {
+            setError('username', {
             type: 'manual',
             message: 'This username is already taken.',
-          });
-          setSubmitting(false);
-          return;
+            });
+            setSubmitting(false);
+            return;
         }
-      }
-
-      const userDocRef = doc(firestore, 'users', userProfile.uid);
-      await updateDoc(userDocRef, data);
-      
-      toast({ title: 'Profile updated!' });
-      setOpen(false);
-
-    } catch (serverError: any) {
-        const userDocRef = doc(firestore, 'users', userProfile.uid);
-        const permissionError = new FirestorePermissionError({
-          path: userDocRef.path,
-          operation: 'update',
-          requestResourceData: data,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-    } finally {
-        setSubmitting(false);
     }
+
+    const userDocRef = doc(firestore, 'users', userProfile.uid);
+    updateDoc(userDocRef, data)
+      .then(() => {
+        toast({ title: 'Profile updated!' });
+        setOpen(false);
+      })
+      .catch((serverError: any) => {
+          const permissionError = new FirestorePermissionError({
+            path: userDocRef.path,
+            operation: 'update',
+            requestResourceData: data,
+          });
+          errorEmitter.emit('permission-error', permissionError);
+      })
+      .finally(() => {
+        setSubmitting(false);
+      });
   };
 
   return (
