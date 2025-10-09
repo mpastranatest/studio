@@ -13,7 +13,7 @@ import { Separator } from '@/components/ui/separator';
 import type { Plant } from '@/lib/types';
 import { Droplets, Sun, Sprout, Bell, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { addDays, format } from 'date-fns';
+import { addDays, addMinutes, format } from 'date-fns';
 import {
   Select,
   SelectContent,
@@ -60,15 +60,26 @@ export function PlantProfileSheet({
   }, [plant]);
 
   const handleSetReminder = () => {
-    let days: number;
+    let nextWatering: Date;
     switch(schedule) {
-      case 'daily': days = 1; break;
-      case 'frequent': days = 3; break;
-      case 'average': days = 7; break;
-      case 'minimum': days = 14; break;
-      default: days = 7;
+      case 'daily': 
+        nextWatering = addDays(new Date(), 1); 
+        break;
+      case 'frequent': 
+        nextWatering = addDays(new Date(), 3); 
+        break;
+      case 'average': 
+        nextWatering = addDays(new Date(), 7); 
+        break;
+      case 'minimum': 
+        nextWatering = addDays(new Date(), 14); 
+        break;
+      case 'test':
+        nextWatering = addMinutes(new Date(), 1);
+        break;
+      default: 
+        nextWatering = addDays(new Date(), 7);
     }
-    const nextWatering = addDays(new Date(), days);
     onUpdatePlant({ ...plant, nextWatering, wateringSchedule: schedule });
   };
   
@@ -147,6 +158,7 @@ export function PlantProfileSheet({
                                 <SelectItem value="frequent">Frequent (every 3 days)</SelectItem>
                                 <SelectItem value="average">Average (once a week)</SelectItem>
                                 <SelectItem value="minimum">Minimum (every 2 weeks)</SelectItem>
+                                <SelectItem value="test">in 1 minute (test)</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
