@@ -155,7 +155,6 @@ export default function ProfilePage() {
                             isFavorite={userProfile?.favoritePlantId === plant.id}
                             onSetFavorite={() => {}} // No-op on other's profile
                             onWateringDue={() => {}} // No-op on other's profile
-                            onWater={() => {}} // No-op on other's profile
                         />
                     ))}
                 </div>
@@ -174,7 +173,6 @@ export default function ProfilePage() {
                         isFavorite={true}
                         onSetFavorite={() => {}} // No-op
                         onWateringDue={() => {}} // No-op
-                        onWater={() => {}} // No-op
                     />
                 </div>
             </TabsContent>

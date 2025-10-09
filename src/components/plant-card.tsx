@@ -13,7 +13,7 @@ type PlantCardProps = {
   isFavorite: boolean;
   onSetFavorite: () => void;
   onWateringDue: (plant: Plant) => void;
-  onWater: () => void;
+  onWater?: () => void;
 };
 
 export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite, onWateringDue, onWater }: PlantCardProps) {
@@ -58,7 +58,9 @@ export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite, onWateri
 
   const handleWaterClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    onWater();
+    if(onWater) {
+      onWater();
+    }
   }
 
   return (
