@@ -7,6 +7,7 @@ import type { Timestamp } from 'firebase/firestore';
 import { Star } from 'lucide-react';
 import { Button } from './ui/button';
 import { cn } from '@/lib/utils';
+import { toDate } from '@/lib/utils';
 
 type PlantCardProps = {
   plant: Plant;
@@ -14,10 +15,6 @@ type PlantCardProps = {
   isFavorite: boolean;
   onSetFavorite: () => void;
 };
-
-function toDate(timestamp: Date | Timestamp): Date {
-  return timestamp instanceof Date ? timestamp : timestamp.toDate();
-}
 
 export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite }: PlantCardProps) {
   const [nextWateringIn, setNextWateringIn] = useState('');

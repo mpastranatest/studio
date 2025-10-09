@@ -32,6 +32,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog"
+import { toDate } from '@/lib/utils';
+import type { Timestamp } from 'firebase/firestore';
 
 type PlantProfileSheetProps = {
   plant: Plant;
@@ -49,7 +51,7 @@ export function PlantProfileSheet({
   onDeletePlant,
 }: PlantProfileSheetProps) {
   const [schedule, setSchedule] = useState<Plant['wateringSchedule']>(plant.wateringSchedule);
-  const [nextWateringDate, setNextWateringDate] = useState(plant.nextWatering);
+  const [nextWateringDate, setNextWateringDate] = useState<Date | Timestamp>(plant.nextWatering);
   const [isDeleteAlertOpen, setDeleteAlertOpen] = useState(false);
 
   useEffect(() => {
@@ -68,6 +70,8 @@ export function PlantProfileSheet({
     const nextWatering = addDays(new Date(), days);
     onUpdatePlant({ ...plant, nextWatering, wateringSchedule: schedule });
   };
+  
+  const safeNextWateringDate = nextWateringDate ? toDate(nextWateringDate) : new Date();
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
@@ -128,7 +132,7 @@ export function PlantProfileSheet({
             <div className="space-y-4">
                 <h3 className="font-headline text-xl font-semibold">Watering Reminder</h3>
                 <p className="text-sm text-muted-foreground">
-                    Next watering is scheduled for {format(new Date(nextWateringDate), 'PPP')}.
+                    Next watering is scheduled for {format(safeNextWateringDate, 'PPP')}.
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end">
                     <div className="space-y-2">
