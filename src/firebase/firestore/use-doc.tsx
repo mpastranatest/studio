@@ -1,6 +1,8 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
 import { onSnapshot, getDoc, type DocumentReference, type DocumentData, type FirestoreError } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export interface UseDocOptions<T> {
   // onData: (data: T | null) => void;
@@ -24,7 +26,7 @@ export function useDoc<T extends DocumentData>(
       return;
     }
 
-    if (refRef.current !== ref) {
+    if (refRef.current?.path !== ref.path) {
       refRef.current = ref;
     }
 
@@ -38,11 +40,15 @@ export function useDoc<T extends DocumentData>(
         } else {
           setData(null);
         }
-        // We set loading to false here, but the real-time listener below will continue to run
       })
       .catch((err) => {
         console.error("Initial doc fetch failed:", err);
         setError(err);
+        const permissionError = new FirestorePermissionError({
+            path: ref.path,
+            operation: 'get',
+        });
+        errorEmitter.emit('permission-error', permissionError);
       }).finally(() => {
         setLoading(false); // Ensure loading is false after initial attempt
       });
@@ -57,12 +63,16 @@ export function useDoc<T extends DocumentData>(
           setData(null);
         }
         setError(null);
-        // If it was loading, it's not anymore.
         if (loading) setLoading(false);
       },
       (err) => {
         console.error("Real-time listener for doc failed:", err);
         setError(err);
+        const permissionError = new FirestorePermissionError({
+            path: ref.path,
+            operation: 'get',
+        });
+        errorEmitter.emit('permission-error', permissionError);
         if (loading) setLoading(false);
       }
     );
