@@ -63,8 +63,8 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
     if (!firestore) return;
     setSubmitting(true);
 
-    try {
-      if (data.username !== userProfile.username) {
+    // Check for username uniqueness if it has been changed
+    if (data.username !== userProfile.username) {
         const usersRef = collection(firestore, 'users');
         const q = query(usersRef, where('username', '==', data.username));
         const querySnapshot = await getDocs(q);
@@ -76,36 +76,24 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
           setSubmitting(false);
           return;
         }
-      }
-
-      const userDocRef = doc(firestore, 'users', userProfile.uid);
-      
-      updateDoc(userDocRef, data)
-        .then(() => {
-          toast({ title: 'Profile updated!' });
-          setOpen(false);
-        })
-        .catch(async (serverError) => {
-          const permissionError = new FirestorePermissionError({
-            path: userDocRef.path,
-            operation: 'update',
-            requestResourceData: data,
-          });
-          errorEmitter.emit('permission-error', permissionError);
-        })
-        .finally(() => {
-          setSubmitting(false);
-        });
-
-    } catch (e) {
-      console.error("Error during profile update pre-check", e);
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: 'An unexpected error occurred. Please try again.'
-      });
-      setSubmitting(false);
     }
+
+    const userDocRef = doc(firestore, 'users', userProfile.uid);
+    updateDoc(userDocRef, data)
+      .then(() => {
+        toast({ title: 'Profile updated!' });
+        setOpen(false);
+      })
+      .catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: userDocRef.path,
+          operation: 'update',
+          requestResourceData: data,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+      }).finally(() => {
+          setSubmitting(false);
+      });
   };
 
   return (
