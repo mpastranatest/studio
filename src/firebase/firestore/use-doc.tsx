@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
-import { onSnapshot, type DocumentReference, type DocumentData, type FirestoreError } from 'firebase/firestore';
+import { onSnapshot, getDoc, type DocumentReference, type DocumentData, type FirestoreError } from 'firebase/firestore';
 
 export interface UseDocOptions<T> {
   // onData: (data: T | null) => void;
@@ -30,6 +30,24 @@ export function useDoc<T extends DocumentData>(
 
     setLoading(true);
 
+    // Perform a fast initial fetch
+    getDoc(ref)
+      .then((docSnap) => {
+        if (docSnap.exists()) {
+          setData({ ...docSnap.data(), id: docSnap.id } as T);
+        } else {
+          setData(null);
+        }
+        // We set loading to false here, but the real-time listener below will continue to run
+      })
+      .catch((err) => {
+        console.error("Initial doc fetch failed:", err);
+        setError(err);
+      }).finally(() => {
+        setLoading(false); // Ensure loading is false after initial attempt
+      });
+
+
     const unsubscribe = onSnapshot(
       ref,
       (doc) => {
@@ -38,13 +56,14 @@ export function useDoc<T extends DocumentData>(
         } else {
           setData(null);
         }
-        setLoading(false);
         setError(null);
+        // If it was loading, it's not anymore.
+        if (loading) setLoading(false);
       },
       (err) => {
-        console.error(err);
+        console.error("Real-time listener for doc failed:", err);
         setError(err);
-        setLoading(false);
+        if (loading) setLoading(false);
       }
     );
 
