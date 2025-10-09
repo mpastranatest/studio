@@ -103,19 +103,28 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
             photoURL = await getDownloadURL(snapshot.ref);
         }
 
-        const updatedProfile: Partial<UserProfile> = {
+        const updatedProfileData: Partial<UserProfile> = {
             ...data,
             photoURL,
         };
         
         // Update auth profile
-        await updateAuthProfile(auth.currentUser, { 
-            displayName: data.displayName, 
-            photoURL: photoURL
-        });
+        if(auth.currentUser) {
+            await updateAuthProfile(auth.currentUser, { 
+                displayName: data.displayName, 
+                photoURL: photoURL
+            });
+        }
 
         // Update firestore profile
-        await updateDoc(userDocRef, updatedProfile);
+        updateDoc(userDocRef, updatedProfileData).catch(async (serverError) => {
+             const permissionError = new FirestorePermissionError({
+                path: userDocRef.path,
+                operation: 'update',
+                requestResourceData: updatedProfileData,
+            });
+            errorEmitter.emit('permission-error', permissionError);
+        });
 
         toast({ title: 'Profile updated!' });
         setOpen(false);
@@ -126,14 +135,6 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
             title: "Update Failed",
             description: "Could not update profile. Please try again."
         });
-        if (error instanceof FirestorePermissionError) {
-             const permissionError = new FirestorePermissionError({
-                path: userDocRef.path,
-                operation: 'update',
-                requestResourceData: data,
-            });
-            errorEmitter.emit('permission-error', permissionError);
-        }
     } finally {
         setSubmitting(false);
     }
