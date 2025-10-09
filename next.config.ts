@@ -1,3 +1,4 @@
+
 import type {NextConfig} from 'next';
 
 const nextConfig: NextConfig = {
@@ -41,10 +42,10 @@ const nextConfig: NextConfig = {
   webpack: (config, { isServer }) => {
     // Fix for issues with canvas.node
     if (!isServer) {
-        if (!config.resolve.externals) {
-            config.resolve.externals = [];
+        if (!config.externals) {
+            config.externals = [];
         }
-        config.resolve.externals.push('canvas');
+        config.externals.push('canvas');
     }
     return config
   }
