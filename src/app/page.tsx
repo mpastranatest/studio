@@ -77,13 +77,14 @@ export default function Home() {
     router.push('/login');
   };
 
-  const handleAddPlant = (newPlant: Omit<Plant, 'id' | 'nextWatering' | 'userId'>) => {
+  const handleAddPlant = (newPlant: Omit<Plant, 'id' | 'nextWatering' | 'userId' | 'ownedSince'>) => {
     if (!plantsQuery || !user) return;
     
     const plantData = {
       ...newPlant,
       userId: user.uid,
       nextWatering: addDays(new Date(), 1),
+      ownedSince: new Date(),
     };
 
     addDoc(plantsQuery, plantData)
@@ -105,6 +106,7 @@ export default function Home() {
     const dataToUpdate = {
       ...data,
       nextWatering: Timestamp.fromDate(new Date(data.nextWatering)),
+      ownedSince: Timestamp.fromDate(new Date(data.ownedSince)),
     };
 
     updateDoc(plantRef, dataToUpdate)

@@ -3,7 +3,7 @@ import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/componen
 import type { Plant } from '@/lib/types';
 import { formatDistanceToNowStrict, isPast } from 'date-fns';
 import { useEffect, useState } from 'react';
-import { Star, Droplets } from 'lucide-react';
+import { Star, Droplets, CalendarDays } from 'lucide-react';
 import { Button } from './ui/button';
 import { cn, toDate } from '@/lib/utils';
 
@@ -19,6 +19,20 @@ type PlantCardProps = {
 export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite, onWateringDue, onWater }: PlantCardProps) {
   const [nextWateringIn, setNextWateringIn] = useState('');
   const [isDue, setIsDue] = useState(false);
+  const [ownedFor, setOwnedFor] = useState('');
+
+  useEffect(() => {
+    if (plant.ownedSince) {
+      const ownedSinceDate = toDate(plant.ownedSince);
+      setOwnedFor(formatDistanceToNowStrict(ownedSinceDate, { addSuffix: false }));
+      
+      const interval = setInterval(() => {
+        setOwnedFor(formatDistanceToNowStrict(ownedSinceDate, { addSuffix: false }));
+      }, 60000); // Update every minute
+      
+      return () => clearInterval(interval);
+    }
+  }, [plant.ownedSince]);
 
   useEffect(() => {
     const nextWateringDate = toDate(plant.nextWatering);
@@ -97,8 +111,14 @@ export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite, onWateri
         <CardContent className="p-4 flex-grow">
           <CardTitle className="font-headline text-2xl mb-1 truncate">{plant.name}</CardTitle>
           <p className="text-sm text-muted-foreground italic truncate">{plant.scientificName}</p>
+          {ownedFor && (
+            <div className="flex items-center text-sm text-muted-foreground mt-2">
+              <CalendarDays className="mr-1.5 h-4 w-4 flex-shrink-0" />
+              <span>Owned for {ownedFor}</span>
+            </div>
+          )}
           {nextWateringIn && (
-            <p className={cn("text-sm mt-2", isDue ? "text-destructive font-bold" : "text-foreground")}>
+            <p className={cn("text-sm mt-1", isDue ? "text-destructive font-bold" : "text-foreground")}>
               Next watering: <span className="font-medium">{nextWateringIn}</span>
             </p>
           )}

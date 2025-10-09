@@ -14,6 +14,7 @@ export type Plant = {
   wateringSchedule: 'daily' | 'frequent' | 'average' | 'minimum' | 'test';
   nextWatering: Date | Timestamp;
   userId: string;
+  ownedSince: Date | Timestamp;
 };
 
 export type PlantIdentificationResult = {

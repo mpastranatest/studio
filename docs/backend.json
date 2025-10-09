@@ -85,6 +85,10 @@
         },
         "userId": {
           "type": "string"
+        },
+        "ownedSince": {
+          "type": "string",
+          "format": "date-time"
         }
       },
       "required": [
@@ -94,7 +98,8 @@
         "care",
         "wateringSchedule",
         "nextWatering",
-        "userId"
+        "userId",
+        "ownedSince"
       ]
     },
     "Follow": {
