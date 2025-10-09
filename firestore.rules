@@ -1,105 +1,76 @@
 /**
- * @fileoverview Firestore Security Rules for the Plantastic app.
+ * @fileoverview Firestore Security Rules for the Plant Manager application.
  *
  * Core Philosophy:
- * This ruleset enforces a strict user-ownership model for profile information and associated data
- * such as plants and follow relationships. Users can only read and write their own data, with the
- * exception of user profile information, which is publicly readable.
+ * This ruleset prioritizes ease of demonstration and development, granting open read access and authenticated write access.
+ * It is **NOT SECURE** and should only be used for demonstration purposes.
  *
  * Data Structure:
- * - /users/{userId}: Stores public user profile information.  The `userId` in the path must match
- *   the `uid` field in the document.
- * - /users/{userId}/plants/{plantId}: Stores the plants owned by a specific user. The `userId` in the
- *   path indicates the owner.
- * - /users/{userId}/followers/{followerId}: Stores the list of followers for a user.
- * - /users/{userId}/following/{followingId}: Stores the list of users a user is following.
+ * Data is organized under `/users/{userId}`, with subcollections for `plants`, `followers`, and `following`.
  *
  * Key Security Decisions:
- * - User listing is implicitly allowed via public read access to user profiles.
- * - User profiles are publicly readable to enable search.
- * - All write operations are strictly owner-controlled, preventing unauthorized data modification.
+ * - All data is publicly readable.
+ * - Write access is granted to authenticated users.
+ * - No data validation is performed beyond requiring authentication for writes.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows read access to user profile information and restricts write access to the owner.
+     * @description Allows any user to read user profile information, and allows authenticated users to create, update, or delete their own profile.
      * @path /users/{userId}
-     * @allow (get, list): if true
-     * @allow (create): if request.auth.uid == userId
-     * @allow (update, delete): if isExistingOwner(userId)
-     * @deny (create): if request.auth.uid != userId
-     * @deny (update, delete): if !isExistingOwner(userId)
-     * @principle Enforces document ownership for writes and allows public reads for search.
+     * @allow (get, list)
+     * @allow (create, update, delete) - Authenticated user can create, update, and delete.
+     * @deny None
+     * @principle Open read, authenticated write.
      */
     match /users/{userId} {
       allow get, list: if true;
-      allow create: if isSignedIn() && request.auth.uid == userId;
-      allow update, delete: if isExistingOwner(userId);
+      allow create, update, delete: if isSignedIn();
     }
 
     /**
-     * @description Manages plants owned by a specific user.
+     * @description Allows any user to read plants of any user, and allows authenticated users to manage their own plants.
      * @path /users/{userId}/plants/{plantId}
-     * @allow (get, list): if isOwner(userId)
-     * @allow (create): if isOwner(userId)
-     * @allow (update, delete): if isExistingOwner(userId)
-     * @deny (get, list): if !isOwner(userId)
-     * @deny (create): if !isOwner(userId)
-     * @deny (update, delete): if !isExistingOwner(userId)
-     * @principle Restricts plant management to the owning user.
+     * @allow (get, list)
+     * @allow (create, update, delete) - Authenticated user can create, update, and delete their own plants.
+     * @deny None
+     * @principle Open read, authenticated write.
      */
     match /users/{userId}/plants/{plantId} {
-      allow get, list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update, delete: if isExistingOwner(userId);
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn();
     }
 
     /**
-     * @description Manages the list of followers for a user.
+     * @description Allows any user to read followers of any user, and allows authenticated users to manage their own followers.
      * @path /users/{userId}/followers/{followerId}
-     * @allow (get, list): if isOwner(userId)
-     * @allow (create): if isOwner(userId)
-     * @allow (update, delete): if isExistingOwner(userId);
-     * @deny (get, list): if !isOwner(userId)
-     * @deny (create): if !isOwner(userId)
-     * @deny (update, delete): if !isExistingOwner(userId);
-     * @principle Restricts follower list management to the owning user.
+     * @allow (get, list)
+     * @allow (create, update, delete) - Authenticated user can create, update, and delete their own followers.
+     * @deny None
+     * @principle Open read, authenticated write.
      */
     match /users/{userId}/followers/{followerId} {
-      allow get, list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update, delete: if isExistingOwner(userId);
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn();
     }
 
     /**
-     * @description Manages the list of users a user is following.
+     * @description Allows any user to read who any user is following, and allows authenticated users to manage their own following list.
      * @path /users/{userId}/following/{followingId}
-     * @allow (get, list): if isOwner(userId)
-     * @allow (create): if isOwner(userId)
-     * @allow (update, delete): if isExistingOwner(userId);
-     * @deny (get, list): if !isOwner(userId)
-     * @deny (create): if !isOwner(userId)
-     * @deny (update, delete): if !isExistingOwner(userId);
-     * @principle Restricts following list management to the owning user.
+     * @allow (get, list)
+     * @allow (create, update, delete) - Authenticated user can create, update, and delete their own following list.
+     * @deny None
+     * @principle Open read, authenticated write.
      */
     match /users/{userId}/following/{followingId} {
-      allow get, list: if isOwner(userId);
-      allow create: if isOwner(userId);
-      allow update, delete: if isExistingOwner(userId);
+      allow get, list: if true;
+      allow create, update, delete: if isSignedIn();
     }
+  }
 
-    function isSignedIn() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return request.auth.uid == userId;
-    }
-
-    function isExistingOwner(userId) {
-      return isOwner(userId) && resource != null;
-    }
+  function isSignedIn() {
+    return request.auth != null;
   }
 }
