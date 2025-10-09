@@ -19,7 +19,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { UserProfile } from '@/lib/types';
-import { useFirestore, useAuth } from '@/firebase';
+import { useFirestore, useAuth, useFirebaseApp } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { updateProfile as updateAuthProfile } from 'firebase/auth';
@@ -47,6 +47,7 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
   const [isSubmitting, setSubmitting] = useState(false);
   const firestore = useFirestore();
   const auth = useAuth();
+  const app = useFirebaseApp();
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -89,7 +90,7 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
   };
 
   const onSubmit = async (data: ProfileFormData) => {
-    if (!firestore || !auth?.currentUser) return;
+    if (!firestore || !auth?.currentUser || !app) return;
     setSubmitting(true);
 
     const userDocRef = doc(firestore, 'users', userProfile.uid);
@@ -97,7 +98,7 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
 
     try {
         if (imageFile) {
-            const storage = getStorage();
+            const storage = getStorage(app);
             const storageRef = ref(storage, `profile-pictures/${userProfile.uid}/${imageFile.name}`);
             const snapshot = await uploadBytes(storageRef, imageFile);
             photoURL = await getDownloadURL(snapshot.ref);
@@ -117,7 +118,7 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
         }
 
         // Update firestore profile
-        updateDoc(userDocRef, updatedProfileData).catch(async (serverError) => {
+        await updateDoc(userDocRef, updatedProfileData).catch(async (serverError) => {
              const permissionError = new FirestorePermissionError({
                 path: userDocRef.path,
                 operation: 'update',

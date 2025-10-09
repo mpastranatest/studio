@@ -11,7 +11,7 @@ export function FirebaseClientProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <FirebaseProvider app={firebase.app} auth={firebase.auth} firestore={firebase.firestore}>
+    <FirebaseProvider app={firebase.app} auth={firebase.auth} firestore={firebase.firestore} storage={firebase.storage}>
       {children}
     </FirebaseProvider>
   );
