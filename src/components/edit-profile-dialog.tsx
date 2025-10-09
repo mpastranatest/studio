@@ -19,7 +19,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { UserProfile } from '@/lib/types';
 import { useFirestore } from '@/firebase';
-import { doc, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, updateDoc } from 'firebase/firestore';
 import { Edit, Loader2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { errorEmitter } from '@/firebase/error-emitter';
@@ -47,7 +47,6 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
   const {
     register,
     handleSubmit,
-    setError,
     formState: { errors },
   } = useForm<ProfileFormData>({
     resolver: zodResolver(profileSchema),
@@ -65,49 +64,22 @@ export function EditProfileDialog({ userProfile }: EditProfileDialogProps) {
 
     const userDocRef = doc(firestore, 'users', userProfile.uid);
 
-    const updateProfile = () => {
-        updateDoc(userDocRef, data)
-        .then(() => {
-            toast({ title: 'Profile updated!' });
-            setOpen(false);
-        })
-        .catch((serverError) => {
-            const permissionError = new FirestorePermissionError({
-            path: userDocRef.path,
-            operation: 'update',
-            requestResourceData: data,
-            });
-            errorEmitter.emit('permission-error', permissionError);
-        }).finally(() => {
-            setSubmitting(false);
+    updateDoc(userDocRef, data)
+      .then(() => {
+        toast({ title: 'Profile updated!' });
+        setOpen(false);
+      })
+      .catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: userDocRef.path,
+          operation: 'update',
+          requestResourceData: data,
         });
-    }
-
-    if (data.username !== userProfile.username) {
-        const usersRef = collection(firestore, 'users');
-        const q = query(usersRef, where('username', '==', data.username));
-        
-        getDocs(q).then((querySnapshot) => {
-            if (!querySnapshot.empty) {
-                setError('username', {
-                    type: 'manual',
-                    message: 'This username is already taken.',
-                });
-                setSubmitting(false);
-            } else {
-                updateProfile();
-            }
-        }).catch((serverError) => {
-            const permissionError = new FirestorePermissionError({
-                path: usersRef.path,
-                operation: 'list', 
-            });
-            errorEmitter.emit('permission-error', permissionError);
-            setSubmitting(false);
-        });
-    } else {
-        updateProfile();
-    }
+        errorEmitter.emit('permission-error', permissionError);
+      })
+      .finally(() => {
+        setSubmitting(false);
+      });
   };
 
   return (
