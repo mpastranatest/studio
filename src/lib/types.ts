@@ -23,7 +23,6 @@ export type PlantIdentificationResult = {
 };
 
 export type UserProfile = {
-  id: string;
   uid: string;
   displayName: string;
   email: string;
