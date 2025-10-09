@@ -1,6 +1,8 @@
 'use client';
 import { useState, useEffect, useRef } from 'react';
-import { onSnapshot, query, collection, where, getDocs, type Query, type DocumentData, type FirestoreError } from 'firebase/firestore';
+import { onSnapshot, getDocs, type Query, type DocumentData, type FirestoreError } from 'firebase/firestore';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 export interface UseCollectionOptions<T> {
   // onData: (data: T[]) => void;
@@ -49,6 +51,11 @@ export function useCollection<T extends DocumentData>(
         console.error("Initial fetch failed:", err);
         setError(err);
         setLoading(false);
+        const permissionError = new FirestorePermissionError({
+            path: q.path,
+            operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
       });
 
     // Set up the real-time listener for subsequent updates
@@ -64,6 +71,11 @@ export function useCollection<T extends DocumentData>(
         console.error("Real-time listener failed:", err);
         setError(err);
         if (loading) setLoading(false);
+        const permissionError = new FirestorePermissionError({
+            path: q.path,
+            operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
       }
     );
 
