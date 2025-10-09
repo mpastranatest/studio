@@ -7,5 +7,14 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export function toDate(timestamp: Date | Timestamp): Date {
-  return timestamp instanceof Date ? timestamp : timestamp.toDate();
+  if (timestamp instanceof Date) {
+    return timestamp;
+  }
+  // For some reason, the Timestamp object from Firestore might be serialized
+  // as a plain object with seconds and nanoseconds.
+  if (timestamp && typeof timestamp.seconds === 'number' && typeof timestamp.nanoseconds === 'number') {
+    return new (timestamp.constructor as any)(timestamp.seconds, timestamp.nanoseconds).toDate();
+  }
+  // Fallback for when it's already a JS Date object or something else.
+  return new Date(timestamp as any);
 }

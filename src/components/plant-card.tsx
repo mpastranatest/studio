@@ -1,29 +1,51 @@
 import Image from 'next/image';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import type { Plant } from '@/lib/types';
-import { formatDistanceToNow } from 'date-fns';
+import { formatDistanceToNowStrict, isPast } from 'date-fns';
 import { useEffect, useState } from 'react';
-import type { Timestamp } from 'firebase/firestore';
 import { Star } from 'lucide-react';
 import { Button } from './ui/button';
-import { cn } from '@/lib/utils';
-import { toDate } from '@/lib/utils';
+import { cn, toDate } from '@/lib/utils';
 
 type PlantCardProps = {
   plant: Plant;
   onSelect: () => void;
   isFavorite: boolean;
   onSetFavorite: () => void;
+  onWateringDue: (plant: Plant) => void;
 };
 
-export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite }: PlantCardProps) {
+export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite, onWateringDue }: PlantCardProps) {
   const [nextWateringIn, setNextWateringIn] = useState('');
 
   useEffect(() => {
-    if (plant.nextWatering) {
-      setNextWateringIn(formatDistanceToNow(toDate(plant.nextWatering), { addSuffix: true }));
-    }
-  }, [plant.nextWatering]);
+    const nextWateringDate = toDate(plant.nextWatering);
+
+    const updateWateringText = () => {
+      if (isPast(nextWateringDate)) {
+        setNextWateringIn('Needs watering!');
+        return 'stop';
+      } else {
+        setNextWateringIn(formatDistanceToNowStrict(nextWateringDate, { addSuffix: true }));
+        return 'continue';
+      }
+    };
+    
+    // Initial update
+    updateWateringText();
+
+    // Set up interval to update every second
+    const interval = setInterval(() => {
+        const status = updateWateringText();
+        if (status === 'stop') {
+            onWateringDue(plant);
+            clearInterval(interval);
+        }
+    }, 1000);
+
+    // Clean up interval on component unmount or when plant changes
+    return () => clearInterval(interval);
+  }, [plant, onWateringDue]);
 
   const handleFavoriteClick = (e: React.MouseEvent) => {
     e.stopPropagation();

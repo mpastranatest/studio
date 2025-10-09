@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { Leaf, Plus, LogOut, User as UserIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AddPlantDialog } from '@/components/add-plant-dialog';
@@ -29,7 +29,6 @@ import { FirestorePermissionError } from '@/firebase/errors';
 import Link from 'next/link';
 import { UserSearch } from '@/components/user-search';
 import { addDays } from 'date-fns';
-import { toDate } from '@/lib/utils';
 
 export default function Home() {
   const { user, loading: userLoading } = useUser();
@@ -62,24 +61,15 @@ export default function Home() {
     }
   }, [user, userLoading, router]);
 
-  useEffect(() => {
-    const interval = setInterval(() => {
-      if (!plants) return;
-      
-      plants.forEach(plant => {
-        const nextWateringDate = toDate(plant.nextWatering);
-        if (nextWateringDate <= new Date() && !notifiedPlantIds.has(plant.id)) {
-          toast({
-            title: 'Watering Reminder',
-            description: `${plant.name} needs watering!`,
-          });
-          setNotifiedPlantIds(prev => new Set(prev).add(plant.id));
-        }
+  const handleWateringDue = useCallback((plant: Plant) => {
+    if (!notifiedPlantIds.has(plant.id)) {
+      toast({
+        title: 'Watering Reminder',
+        description: `${plant.name} needs watering!`,
       });
-    }, 60000); // Check every minute
-
-    return () => clearInterval(interval);
-  }, [plants, toast, notifiedPlantIds]);
+      setNotifiedPlantIds(prev => new Set(prev).add(plant.id));
+    }
+  }, [toast, notifiedPlantIds]);
 
   const handleSignOut = async () => {
     const auth = getAuth();
@@ -244,6 +234,7 @@ export default function Home() {
                 onSelect={() => handleSelectPlant(plant)}
                 isFavorite={userProfile?.favoritePlantId === plant.id}
                 onSetFavorite={() => handleSetFavorite(plant.id)}
+                onWateringDue={handleWateringDue}
               />
             ))}
           </div>
