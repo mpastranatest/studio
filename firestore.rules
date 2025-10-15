@@ -1,76 +1,123 @@
 /**
- * @fileoverview Firestore Security Rules for the Plant Manager application.
+ * @fileoverview Firestore Security Rules for the Plant app.
  *
  * Core Philosophy:
- * This ruleset prioritizes ease of demonstration and development, granting open read access and authenticated write access.
- * It is **NOT SECURE** and should only be used for demonstration purposes.
+ * This ruleset enforces a strict user-ownership model for user profiles and their associated plants and follows.
+ * Users can only read and write their own profile data, their own plants, and their own follow relationships.
  *
  * Data Structure:
- * Data is organized under `/users/{userId}`, with subcollections for `plants`, `followers`, and `following`.
+ * - /users/{userId}: Stores public user profile information. Only the user with the matching {userId} can read or write this data.
+ * - /users/{userId}/plants/{plantId}: Stores plants owned by a specific user. Only the user with the matching {userId} can read or write plants in this subcollection.
+ * - /users/{userId}/followers/{followerId}: Stores the list of users who follow the user. Only the user can manage their followers
+ * - /users/{userId}/following/{followingId}: Stores the list of users the user is following. Only the user can manage who they are following.
  *
  * Key Security Decisions:
- * - All data is publicly readable.
- * - Write access is granted to authenticated users.
- * - No data validation is performed beyond requiring authentication for writes.
+ * - Users can only access their own data. There is no concept of shared access or administrative roles in this initial ruleset.
+ * - Data consistency between path and document data is enforced on create and update.
+ *
+ * Denormalization for Authorization:
+ *  - The 'Plant' entity has the 'userId' field. This will be checked against the authenticated user's id to ensure proper ownership.
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows any user to read user profile information, and allows authenticated users to create, update, or delete their own profile.
+     * @description Rules for user profiles.
      * @path /users/{userId}
-     * @allow (get, list)
-     * @allow (create, update, delete) - Authenticated user can create, update, and delete.
-     * @deny None
-     * @principle Open read, authenticated write.
+     * @allow (create) User with matching UID can create their profile.
+     * @allow (get, update, delete) User with matching UID can read, update, and delete their profile.
+     * @deny (create) User cannot create a profile with a mismatched UID.
+     * @deny (get, update, delete) User cannot read, update, or delete another user's profile.
+     * @principle Enforces document ownership for writes.
      */
     match /users/{userId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn();
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+      function isSignedIn() {
+          return request.auth != null;
+      }
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.uid == userId;
+      allow get, update, delete: if isSignedIn() && isOwner(userId) && resource.data.uid == userId;
+      allow list: if false;
     }
 
     /**
-     * @description Allows any user to read plants of any user, and allows authenticated users to manage their own plants.
+     * @description Rules for plants owned by a specific user.
      * @path /users/{userId}/plants/{plantId}
-     * @allow (get, list)
-     * @allow (create, update, delete) - Authenticated user can create, update, and delete their own plants.
-     * @deny None
-     * @principle Open read, authenticated write.
+     * @allow (create) User with matching UID can create a plant in their collection.
+     * @allow (get, update, delete) User with matching UID can read, update, and delete their own plants.
+     * @deny (create) User cannot create a plant with a mismatched UID.
+     * @deny (get, update, delete) User cannot read, update, or delete another user's plant.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
      */
     match /users/{userId}/plants/{plantId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn();
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+       function isSignedIn() {
+          return request.auth != null;
+      }
+      allow create: if isSignedIn() && isOwner(userId) && request.resource.data.userId == userId;
+      allow get, update, delete: if isSignedIn() && isOwner(userId) && resource.data.userId == userId;
+      allow list: if isSignedIn() && isOwner(userId);
     }
 
-    /**
-     * @description Allows any user to read followers of any user, and allows authenticated users to manage their own followers.
+     /**
+     * @description Rules for followers of a specific user.
      * @path /users/{userId}/followers/{followerId}
-     * @allow (get, list)
-     * @allow (create, update, delete) - Authenticated user can create, update, and delete their own followers.
-     * @deny None
-     * @principle Open read, authenticated write.
+     * @allow (create) User with matching UID can add a follower
+     * @allow (get, update, delete) User with matching UID can read, update, and delete their own followers.
+     * @deny (create) User cannot create a follower with a mismatched UID.
+     * @deny (get, update, delete) User cannot read, update, or delete another user's followers.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
      */
     match /users/{userId}/followers/{followerId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn();
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+       function isSignedIn() {
+          return request.auth != null;
+      }
+      allow create: if isSignedIn() && isOwner(userId);
+      allow get, update, delete: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
     }
 
-    /**
-     * @description Allows any user to read who any user is following, and allows authenticated users to manage their own following list.
+     /**
+     * @description Rules for users followed by a specific user.
      * @path /users/{userId}/following/{followingId}
-     * @allow (get, list)
-     * @allow (create, update, delete) - Authenticated user can create, update, and delete their own following list.
-     * @deny None
-     * @principle Open read, authenticated write.
+     * @allow (create) User with matching UID can add a followed user
+     * @allow (get, update, delete) User with matching UID can read, update, and delete their own followed users.
+     * @deny (create) User cannot create a followed user with a mismatched UID.
+     * @deny (get, update, delete) User cannot read, update, or delete another user's followed users.
+     * @principle Enforces document ownership for writes and restricts access to a user's own data tree.
      */
     match /users/{userId}/following/{followingId} {
-      allow get, list: if true;
-      allow create, update, delete: if isSignedIn();
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+       function isSignedIn() {
+          return request.auth != null;
+      }
+      allow create: if isSignedIn() && isOwner(userId);
+      allow get, update, delete: if isSignedIn() && isOwner(userId);
+      allow list: if isSignedIn() && isOwner(userId);
     }
-  }
-
-  function isSignedIn() {
-    return request.auth != null;
+    
+   /**
+     * @description Prevents listing of the entire 'plants' collection.
+     * @path /plants
+     * @deny (list) No one can list the entire plants collection.
+     * @principle Ensures plant data is only accessible within a user's data tree.
+     */
+    match /plants {
+        allow get: if false;
+        allow list: if false;
+        allow create: if false;
+        allow update: if false;
+        allow delete: if false;
+    }
   }
 }
