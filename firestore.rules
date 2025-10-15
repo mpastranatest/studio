@@ -1,86 +1,160 @@
 /**
  * @file Firestore Security Rules
- * @version 2
- *
- * @description This ruleset enforces a strict user-ownership model for plant data, allowing anyone to read user profiles and denying listing followers or followings.
- *
- * @dataStructure
- * - /users/{userId}: Stores public user profile information.
- * - /users/{userId}/plants/{plantId}: Stores plant data owned by a specific user.
- * - /users/{userId}/followers/{followerId}: Stores follow relationships (users who follow this user).
- * - /users/{userId}/following/{followingId}: Stores follow relationships (users this user is following).
- *
- * @keySecurityDecisions
- * - Public read access is granted to all user profiles to avoid errors during prototyping, but plant data remains protected by ownership.
- * - Listing followers and followings is denied for privacy reasons.
- *
- * @denormalizationForAuthorization
- * - Plant documents contain a 'userId' field to simplify ownership checks.
- *
- * @structuralSegregation
- * - Followers and followings are stored in separate subcollections for better organization.
+ * @core_philosophy This ruleset enforces a strict user-ownership model for user profiles and their associated plants and follower/following lists.
+ * All data is nested under /users/{userId}, and access is controlled based on the authenticated user's ID.
+ * Plants are owned by the user whose ID is in the plant document `userId` field.
+ * Follower and Following is based on the subcollection `/users/{userId}/followers/{followerId}` and  `/users/{userId}/following/{followingId}`
+ * @data_structure
+ * - /users/{userId}: User profile data.
+ * - /users/{userId}/plants/{plantId}: Plants owned by the user.
+ * - /users/{userId}/followers/{followerId}: Users following the user.
+ * - /users/{userId}/following/{followingId}: Users the user is following.
+ * @key_security_decisions
+ * - User profiles can only be created by the user themselves (Self-Creation).
+ * - User profiles can only be read and updated by the user themselves (Ownership).
+ * - Plants can only be created, read, updated, and deleted by the user who owns them (Ownership).
+ * - Follower/Following can only be created, read, updated, and deleted by the user themselves (Ownership).
+ * @denormalization_for_authorization N/A
+ * @structural_segregation N/A
  */
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
     /**
-     * @description Allows anyone to read user profile information, but restricts writes to the owner.
+     * @description Allows users to read and write their own profile data.
      * @path /users/{userId}
-     * @allow (get, list): Any user can read user profiles.
-     * @allow (create, update, delete): Only the user with the matching UID can modify their own profile.
-     * @deny Any other user attempting to modify another user's profile.
-     * @principle Enforces document ownership for writes, allows public reads during testing
+     * @allow (create) User with ID 'user123' can create their profile.
+     * @allow (get) User with ID 'user123' can read their profile.
+     * @allow (update) User with ID 'user123' can update their profile.
+     * @allow (delete) User with ID 'user123' can delete their profile.
+     * @deny (create) User with ID 'user456' cannot create a profile with ID 'user123'.
+     * @deny (get) User with ID 'user456' cannot read profile with ID 'user123'.
+     * @deny (update) User with ID 'user456' cannot update profile with ID 'user123'.
+     * @deny (delete) User with ID 'user456' cannot delete profile with ID 'user123'.
+     * @principle Enforces document ownership for all operations.
      */
     match /users/{userId} {
-      allow get: if true;
-      allow list: if true;
-      allow create: if request.auth.uid == userId;
-      allow update: if request.auth.uid == userId;
-      allow delete: if request.auth.uid == userId;
+      //function
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource.data != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
     /**
-     * @description Allows the owner to manage their plants.
+     * @description Allows a user to manage their own plants.
      * @path /users/{userId}/plants/{plantId}
-     * @allow (create, update, delete, get, list): Only the owner can manage their plants.
-     * @deny Any other user attempting to manage another user's plants.
+     * @allow (create) User with ID 'user123' can create a plant in their collection.
+     * @allow (get) User with ID 'user123' can read a plant in their collection.
+     * @allow (update) User with ID 'user123' can update a plant in their collection.
+     * @allow (delete) User with ID 'user123' can delete a plant in their collection.
+     * @deny (create) User with ID 'user456' cannot create a plant in user123's collection.
+     * @deny (get) User with ID 'user456' cannot read a plant in user123's collection.
+     * @deny (update) User with ID 'user456' cannot update a plant in user123's collection.
+     * @deny (delete) User with ID 'user456' cannot delete a plant in user123's collection.
      * @principle Enforces document ownership for all operations.
      */
     match /users/{userId}/plants/{plantId} {
-      allow get: if request.auth.uid == userId;
-      allow list: if request.auth.uid == userId;
-      allow create: if request.auth.uid == userId;
-      allow update: if request.auth.uid == userId && resource != null;
-      allow delete: if request.auth.uid == userId && resource != null;
+      //function
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource.data != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
-    /**
-     * @description Restricts access to followers.
-     * @path /users/{userId}/followers/{followerId}
-     * @deny (get, list, create, update, delete): No one can access the followers subcollection.
-     * @principle Prevents listing of followers for privacy.
-     */
+     /**
+      * @description Allows a user to manage their own followers.
+      * @path /users/{userId}/followers/{followerId}
+      * @allow (create) User with ID 'user123' can create a follower to their collection.
+      * @allow (get) User with ID 'user123' can read a follower to their collection.
+      * @allow (update) User with ID 'user123' can update a follower to their collection.
+      * @allow (delete) User with ID 'user123' can delete a follower to their collection.
+      * @deny (create) User with ID 'user456' cannot create a follower in user123's collection.
+      * @deny (get) User with ID 'user456' cannot read a follower in user123's collection.
+      * @deny (update) User with ID 'user456' cannot update a follower in user123's collection.
+      * @deny (delete) User with ID 'user456' cannot delete a follower in user123's collection.
+      * @principle Enforces document ownership for all operations.
+      */
     match /users/{userId}/followers/{followerId} {
-      allow get: if false;
-      allow list: if false;
-      allow create: if false;
-      allow update: if false;
-      allow delete: if false;
+      //function
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource.data != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
 
-    /**
-     * @description Restricts access to followings.
-     * @path /users/{userId}/following/{followingId}
-     * @deny (get, list, create, update, delete): No one can access the following subcollection.
-     * @principle Prevents listing of followings for privacy.
-     */
+     /**
+      * @description Allows a user to manage their own followings.
+      * @path /users/{userId}/following/{followingId}
+      * @allow (create) User with ID 'user123' can create a following to their collection.
+      * @allow (get) User with ID 'user123' can read a following to their collection.
+      * @allow (update) User with ID 'user123' can update a following to their collection.
+      * @allow (delete) User with ID 'user123' can delete a following to their collection.
+      * @deny (create) User with ID 'user456' cannot create a following in user123's collection.
+      * @deny (get) User with ID 'user456' cannot read a following in user123's collection.
+      * @deny (update) User with ID 'user456' cannot update a following in user123's collection.
+      * @deny (delete) User with ID 'user456' cannot delete a following in user123's collection.
+      * @principle Enforces document ownership for all operations.
+      */
     match /users/{userId}/following/{followingId} {
-      allow get: if false;
-      allow list: if false;
-      allow create: if false;
-      allow update: if false;
-      allow delete: if false;
+      //function
+      function isSignedIn() {
+        return request.auth != null;
+      }
+
+      function isOwner(userId) {
+        return request.auth.uid == userId;
+      }
+
+      function isExistingOwner(userId) {
+        return isOwner(userId) && resource.data != null;
+      }
+
+      allow get: if isOwner(userId);
+      allow list: if isOwner(userId);
+      allow create: if isSignedIn() && isOwner(userId);
+      allow update: if isSignedIn() && isExistingOwner(userId);
+      allow delete: if isSignedIn() && isExistingOwner(userId);
     }
   }
 }
