@@ -1,11 +1,13 @@
 import Image from 'next/image';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
-import type { Plant } from '@/lib/types';
+import type { Plant, UserProfile } from '@/lib/types';
 import { formatDistanceToNowStrict, isPast } from 'date-fns';
 import { useEffect, useState } from 'react';
-import { Star, Droplets, CalendarDays } from 'lucide-react';
+import { Star, Droplets, CalendarDays, User } from 'lucide-react';
 import { Button } from './ui/button';
 import { cn, toDate } from '@/lib/utils';
+import Link from 'next/link';
+import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 
 type PlantCardProps = {
   plant: Plant;
@@ -14,12 +16,22 @@ type PlantCardProps = {
   onSetFavorite: () => void;
   onWateringDue: (plant: Plant) => void;
   onWater?: () => void;
+  owner?: UserProfile;
 };
 
-export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite, onWateringDue, onWater }: PlantCardProps) {
+export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite, onWateringDue, onWater, owner }: PlantCardProps) {
   const [nextWateringIn, setNextWateringIn] = useState('');
   const [isDue, setIsDue] = useState(false);
   const [ownedFor, setOwnedFor] = useState('');
+
+  const getAvatarFallback = (name?: string | null) => {
+    if (!name) return 'U';
+    const parts = name.split(' ');
+    if (parts.length > 1) {
+      return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+    }
+    return name[0].toUpperCase();
+  };
 
   useEffect(() => {
     if (plant.ownedSince) {
@@ -77,12 +89,10 @@ export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite, onWateri
     }
   }
 
-  return (
-    <Card
-      className="overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1 group flex flex-col"
-    >
-      <div onClick={onSelect} className="cursor-pointer">
-        <CardHeader className="p-0 relative">
+  const cardContent = (
+    <>
+      <CardHeader className="p-0 relative">
+        {onSetFavorite && (
           <div className="absolute top-2 right-2 z-10">
               <Button 
                   variant="ghost" 
@@ -97,33 +107,61 @@ export function PlantCard({ plant, onSelect, isFavorite, onSetFavorite, onWateri
                   <Star className={cn("h-5 w-5", isFavorite && "fill-current")} />
               </Button>
           </div>
-          <div className="relative aspect-[3/4] w-full">
-            <Image
-              src={plant.image}
-              alt={`A photo of ${plant.name}`}
-              fill
-              className="object-cover"
-              data-ai-hint={plant.imageHint}
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-            />
+        )}
+        <div className="relative aspect-[3/4] w-full">
+          <Image
+            src={plant.image}
+            alt={`A photo of ${plant.name}`}
+            fill
+            className="object-cover"
+            data-ai-hint={plant.imageHint}
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+          />
+        </div>
+      </CardHeader>
+      <CardContent className="p-4 flex-grow">
+        <CardTitle className="font-headline text-2xl mb-1 truncate">{plant.name}</CardTitle>
+        <p className="text-sm text-muted-foreground italic truncate">{plant.scientificName}</p>
+        
+        {owner && (
+          <Link href={`/profile/${owner.uid}`} onClick={(e) => e.stopPropagation()} className="group/owner flex items-center gap-2 mt-2">
+              <Avatar className="h-6 w-6">
+                  <AvatarImage src={owner.photoURL} />
+                  <AvatarFallback>{getAvatarFallback(owner.displayName)}</AvatarFallback>
+              </Avatar>
+              <span className="text-xs text-muted-foreground group-hover/owner:underline">{owner.displayName}</span>
+          </Link>
+        )}
+
+        {ownedFor && !owner && ( // Only show owned for on personal profile
+          <div className="flex items-center text-sm text-muted-foreground mt-2">
+            <CalendarDays className="mr-1.5 h-4 w-4 flex-shrink-0" />
+            <span>Owned for {ownedFor}</span>
           </div>
-        </CardHeader>
-        <CardContent className="p-4 flex-grow">
-          <CardTitle className="font-headline text-2xl mb-1 truncate">{plant.name}</CardTitle>
-          <p className="text-sm text-muted-foreground italic truncate">{plant.scientificName}</p>
-          {ownedFor && (
-            <div className="flex items-center text-sm text-muted-foreground mt-2">
-              <CalendarDays className="mr-1.5 h-4 w-4 flex-shrink-0" />
-              <span>Owned for {ownedFor}</span>
-            </div>
-          )}
-          {nextWateringIn && (
-            <p className={cn("text-sm mt-1", isDue ? "text-destructive font-bold" : "text-foreground")}>
-              Next watering: <span className="font-medium">{nextWateringIn}</span>
-            </p>
-          )}
-        </CardContent>
-      </div>
+        )}
+        {nextWateringIn && !owner && ( // only show watering on personal profile
+          <p className={cn("text-sm mt-1", isDue ? "text-destructive font-bold" : "text-foreground")}>
+            Next watering: <span className="font-medium">{nextWateringIn}</span>
+          </p>
+        )}
+      </CardContent>
+    </>
+  );
+
+  return (
+    <Card
+      className="overflow-hidden transition-all hover:shadow-lg hover:-translate-y-1 group flex flex-col"
+    >
+      {onSelect && onSelect !== (() => {}) ? (
+        <div onClick={onSelect} className="cursor-pointer flex flex-col flex-grow">
+          {cardContent}
+        </div>
+      ) : (
+        <div className="flex flex-col flex-grow">
+          {cardContent}
+        </div>
+      )}
+      
       {isDue && onWater && (
         <CardFooter className="p-4 pt-0">
           <Button onClick={handleWaterClick} className="w-full">

@@ -2,7 +2,7 @@
 'use client';
 
 import { useState, useMemo, useEffect, useCallback } from 'react';
-import { Leaf, Plus, LogOut, User as UserIcon } from 'lucide-react';
+import { Leaf, Plus, LogOut, User as UserIcon, Users } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { AddPlantDialog } from '@/components/add-plant-dialog';
 import { PlantCard } from '@/components/plant-card';
@@ -260,6 +260,9 @@ export default function Home() {
           <div className="w-full flex-1 md:w-auto md:flex-none">
             <UserSearch />
           </div>
+          <Link href="/community" className="text-sm font-medium text-muted-foreground transition-colors hover:text-primary">
+            Community
+          </Link>
           <AddPlantDialog
             open={isAddPlantDialogOpen}
             onOpenChange={setAddPlantDialogOpen}
