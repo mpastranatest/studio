@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo, useState } from 'react';
@@ -10,6 +11,8 @@ import { Leaf } from 'lucide-react';
 import Link from 'next/link';
 import { UserSearch } from '@/components/user-search';
 import { useEffect } from 'react';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 type PlantWithUser = Plant & { owner?: UserProfile };
 
@@ -28,9 +31,8 @@ export default function CommunityPage() {
     if (!plantsQuery || !firestore) return;
 
     const fetchPlantsAndOwners = async () => {
-      try {
-        setLoading(true);
-        const querySnapshot = await getDocs(plantsQuery);
+      setLoading(true);
+      getDocs(plantsQuery).then(async (querySnapshot) => {
         const plantsData = querySnapshot.docs.map(doc => ({ ...doc.data(), id: doc.id })) as Plant[];
 
         // Fetch owner for each plant
@@ -47,11 +49,15 @@ export default function CommunityPage() {
         );
         
         setPlants(plantsWithOwners);
-      } catch (error) {
-        console.error("Error fetching community plants:", error);
-      } finally {
         setLoading(false);
-      }
+      }).catch(error => {
+        const permissionError = new FirestorePermissionError({
+          path: 'plants', // path for a collection group query
+          operation: 'list',
+        });
+        errorEmitter.emit('permission-error', permissionError);
+        setLoading(false);
+      });
     };
 
     fetchPlantsAndOwners();
